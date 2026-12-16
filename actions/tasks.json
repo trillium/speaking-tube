@@ -1,0 +1,275 @@
+[
+  {
+    "id": "tasks.open",
+    "label": "Open a task's record",
+    "reach": "contract",
+    "channel": "inf:tasks:opened"
+  },
+  {
+    "id": "tasks.start",
+    "label": "Start a task",
+    "reach": "contract",
+    "channel": "inf:task:run",
+    "operation": "start-task"
+  },
+  {
+    "id": "tasks.start-again",
+    "label": "Start a dropped task again",
+    "reach": "contract",
+    "channel": "inf:task:run",
+    "operation": "start-again"
+  },
+  {
+    "id": "tasks.continue",
+    "label": "Continue an interrupted task",
+    "reach": "contract",
+    "channel": "inf:task:run",
+    "operation": "continue-task"
+  },
+  {
+    "id": "tasks.queue",
+    "label": "Queue a task",
+    "reach": "contract",
+    "channel": "inf:task:run",
+    "operation": "queue-task"
+  },
+  {
+    "id": "tasks.unqueue",
+    "label": "Move a task back to the backlog",
+    "reach": "contract",
+    "channel": "inf:task:run",
+    "operation": "unqueue-task"
+  },
+  {
+    "id": "tasks.drop",
+    "label": "Drop a task that has not started",
+    "reach": "contract",
+    "channel": "inf:task:run",
+    "operation": "drop-task"
+  },
+  {
+    "id": "tasks.stop",
+    "label": "Drop a started task, keeping a copy of its work",
+    "reach": "contract",
+    "channel": "inf:task:run",
+    "operation": "stop-task"
+  },
+  {
+    "id": "tasks.dismiss-question",
+    "label": "Dismiss the first mate's question",
+    "reach": "contract",
+    "channel": "inf:task:run",
+    "operation": "dismiss-question"
+  },
+  {
+    "id": "tasks.show-card",
+    "label": "Show the task's waiting card",
+    "reach": "contract",
+    "channel": "inf:task:run",
+    "operation": "show-card"
+  },
+  {
+    "id": "task.close-done",
+    "label": "Close the task as done",
+    "reach": "contract",
+    "channel": "inf:task:close-done",
+    "command": "task.close-done"
+  },
+  {
+    "id": "tasks.pin",
+    "label": "Pin or unpin a task",
+    "reach": "contract",
+    "channel": "inf:task:pin"
+  },
+  {
+    "id": "task.edit-tags",
+    "label": "Edit the task's tags",
+    "reach": "contract",
+    "channel": "inf:task:tags",
+    "command": "task.edit-tags"
+  },
+  {
+    "id": "task.move-computer",
+    "label": "Move the task to another computer",
+    "reach": "contract",
+    "channel": "inf:task:move",
+    "command": "task.move-computer"
+  },
+  {
+    "id": "tasks.steer",
+    "label": "Steer: send a line to the crewmate",
+    "reach": "contract",
+    "channel": "inf:task:steer"
+  },
+  {
+    "id": "tasks.interrupt",
+    "label": "Interrupt: stop the crewmate's turn",
+    "reach": "contract",
+    "channel": "inf:task:interrupt"
+  },
+  {
+    "id": "browser.take",
+    "label": "Take control of the task's browser",
+    "reach": "contract",
+    "channel": "inf:browser:take",
+    "command": "browser.control"
+  },
+  {
+    "id": "browser.return",
+    "label": "Return control of the task's browser",
+    "reach": "contract",
+    "channel": "inf:browser:return",
+    "command": "browser.control"
+  },
+  {
+    "id": "browser.stop",
+    "label": "Stop the task's browser",
+    "reach": "contract",
+    "channel": "inf:browser:stop"
+  },
+  {
+    "id": "browser.reopen",
+    "label": "Open the task's browser again",
+    "reach": "contract",
+    "channel": "inf:browser:reopen"
+  },
+  {
+    "id": "panel:now/find",
+    "label": "Find a task",
+    "reach": "window",
+    "command": "panel:now/find"
+  },
+  {
+    "id": "tasks.go-to",
+    "label": "Go to a named task",
+    "reach": "window",
+    "command": "tasks.go-to"
+  },
+  {
+    "id": "panel:now/board",
+    "label": "Open the task board",
+    "reach": "window",
+    "command": "panel:now/board"
+  },
+  {
+    "id": "panel:now/board-find",
+    "label": "Find on the task board",
+    "reach": "window",
+    "command": "panel:now/board-find"
+  },
+  {
+    "id": "panel:now/board-backlog",
+    "label": "Show the backlog",
+    "reach": "window",
+    "command": "panel:now/board-backlog"
+  },
+  {
+    "id": "panel:now/board-done",
+    "label": "Show done tasks",
+    "reach": "window",
+    "command": "panel:now/board-done"
+  },
+  {
+    "id": "panel:now/board-dropped",
+    "label": "Show dropped tasks",
+    "reach": "window",
+    "command": "panel:now/board-dropped"
+  },
+  {
+    "id": "panel:now/board-tags",
+    "label": "Show tasks by tag",
+    "reach": "window",
+    "command": "panel:now/board-tags"
+  },
+  {
+    "id": "panel:now/tag-filter",
+    "label": "Filter tasks by tag",
+    "reach": "window",
+    "command": "panel:now/tag-filter"
+  },
+  {
+    "id": "panel:now/group",
+    "label": "Group tasks",
+    "reach": "window",
+    "command": "panel:now/group"
+  },
+  {
+    "id": "panel:now/collapse-parts",
+    "label": "Collapse all parts",
+    "reach": "window",
+    "command": "panel:now/collapse-parts"
+  },
+  {
+    "id": "panel:now/expand-parts",
+    "label": "Expand all parts",
+    "reach": "window",
+    "command": "panel:now/expand-parts"
+  },
+  {
+    "id": "panel:now/board-move",
+    "label": "Open the selected task's move menu",
+    "reach": "window",
+    "command": "panel:now/board-move"
+  },
+  {
+    "id": "cards.show-info",
+    "label": "Show the task's Info tab",
+    "reach": "window",
+    "command": "cards.show-info"
+  },
+  {
+    "id": "cards.show-cards",
+    "label": "Show the task's Cards tab",
+    "reach": "window",
+    "command": "cards.show-cards"
+  },
+  {
+    "id": "cards.show-files",
+    "label": "Show the task's Files tab",
+    "reach": "window",
+    "command": "cards.show-files"
+  },
+  {
+    "id": "cards.show-activity",
+    "label": "Show the task's Activity tab",
+    "reach": "window",
+    "command": "cards.show-activity"
+  },
+  {
+    "id": "cards.show-crewmate",
+    "label": "Show the task's Crewmate tab",
+    "reach": "window",
+    "command": "cards.show-crewmate"
+  },
+  {
+    "id": "cards.show-browser",
+    "label": "Show the task's Browser tab",
+    "reach": "window",
+    "command": "cards.show-browser"
+  },
+  { "id": "cards.next-tab", "label": "Next tab", "reach": "window", "command": "cards.next-tab" },
+  {
+    "id": "cards.previous-tab",
+    "label": "Previous tab",
+    "reach": "window",
+    "command": "cards.previous-tab"
+  },
+  {
+    "id": "browser.address",
+    "label": "Go to the browser's address",
+    "reach": "window",
+    "command": "browser.address"
+  },
+  {
+    "id": "browser.page",
+    "label": "Go to the browser page",
+    "reach": "window",
+    "command": "browser.page"
+  },
+  {
+    "id": "browser.card",
+    "label": "Go back to the card beside the browser",
+    "reach": "window",
+    "command": "browser.card"
+  }
+]

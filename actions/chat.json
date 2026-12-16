@@ -1,0 +1,80 @@
+[
+  {
+    "id": "chat.send",
+    "label": "Send a message to the first mate",
+    "reach": "contract",
+    "channel": "inf:converse"
+  },
+  {
+    "id": "message.take-back",
+    "label": "Take back your last message",
+    "reach": "contract",
+    "channel": "inf:conversation:take-back",
+    "command": "message.take-back"
+  },
+  {
+    "id": "focus.main-message",
+    "label": "Go to the message box",
+    "reach": "window",
+    "command": "focus.main-message"
+  },
+  {
+    "id": "message.recall",
+    "label": "Bring back the last message sent, to edit it",
+    "reach": "window",
+    "command": "message.recall"
+  },
+  {
+    "id": "message.delete-word-before",
+    "label": "Delete the word before the cursor",
+    "reach": "window",
+    "command": "message.delete-word-before"
+  },
+  {
+    "id": "message.delete-to-line-start",
+    "label": "Delete back to the start of the line",
+    "reach": "window",
+    "command": "message.delete-to-line-start"
+  },
+  {
+    "id": "message.delete-to-line-end",
+    "label": "Delete to the end of the line",
+    "reach": "window",
+    "command": "message.delete-to-line-end"
+  },
+  {
+    "id": "message.put-back-deleted",
+    "label": "Put back what was last deleted",
+    "reach": "window",
+    "command": "message.put-back-deleted"
+  },
+  {
+    "id": "firstmate.reply",
+    "label": "Open the conversation",
+    "reach": "window",
+    "command": "firstmate.reply"
+  },
+  {
+    "id": "chat.toggle-everything",
+    "label": "Show everything or only cards in the conversation",
+    "reach": "window"
+  },
+  {
+    "id": "feedback.start",
+    "label": "Start a feedback message",
+    "reach": "window",
+    "command": "feedback.start"
+  },
+  {
+    "id": "chat.attach",
+    "label": "Attach a file or picture to the message",
+    "reach": "desktop",
+    "channel": "inf:files:choose"
+  },
+  {
+    "id": "chat.talk",
+    "label": "Start or stop talking",
+    "reach": "desktop",
+    "channel": "inf:voice:transcribe"
+  }
+]

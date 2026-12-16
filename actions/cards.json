@@ -1,0 +1,305 @@
+[
+  {
+    "id": "cards.choice-1",
+    "label": "Press the recommended choice",
+    "reach": "contract",
+    "channel": "inf:cards:act",
+    "command": "cards.choice-1"
+  },
+  {
+    "id": "cards.choice-2",
+    "label": "Press the second choice",
+    "reach": "contract",
+    "channel": "inf:cards:act",
+    "command": "cards.choice-2"
+  },
+  {
+    "id": "cards.choice-3",
+    "label": "Press the third choice",
+    "reach": "contract",
+    "channel": "inf:cards:act",
+    "command": "cards.choice-3"
+  },
+  {
+    "id": "cards.choice-4",
+    "label": "Press the fourth choice",
+    "reach": "contract",
+    "channel": "inf:cards:act",
+    "command": "cards.choice-4"
+  },
+  {
+    "id": "cards.decline",
+    "label": "Decline the card",
+    "reach": "contract",
+    "channel": "inf:cards:act",
+    "command": "cards.decline"
+  },
+  {
+    "id": "cards.done",
+    "label": "Press Done or Got it on a note",
+    "reach": "contract",
+    "channel": "inf:cards:note-done",
+    "command": "cards.done"
+  },
+  {
+    "id": "cards.answer-done",
+    "label": "Press Done on a task's answer",
+    "reach": "contract",
+    "channel": "inf:task:run",
+    "operation": "answer-done",
+    "command": "cards.done"
+  },
+  {
+    "id": "cards.pick-answer",
+    "label": "Pick an answer to a question in the card",
+    "reach": "contract",
+    "channel": "inf:cards:draft"
+  },
+  {
+    "id": "cards.type-reply",
+    "label": "Type in the card's reply field",
+    "reach": "contract",
+    "channel": "inf:cards:draft"
+  },
+  {
+    "id": "cards.send-reply",
+    "label": "Send a reply to the card",
+    "reach": "contract",
+    "channel": "inf:cards:reply"
+  },
+  {
+    "id": "cards.minimize",
+    "label": "Put the card aside (its minus)",
+    "reach": "contract",
+    "channel": "inf:cards:close",
+    "command": "cards.minimize"
+  },
+  {
+    "id": "cards.minimize-all",
+    "label": "Put every card aside",
+    "reach": "contract",
+    "channel": "inf:cards:close",
+    "command": "cards.minimize-all"
+  },
+  {
+    "id": "cards.restore-all",
+    "label": "Bring every card back",
+    "reach": "contract",
+    "channel": "inf:cards:minimize",
+    "operation": "false",
+    "command": "cards.minimize-all"
+  },
+  {
+    "id": "cards.snooze-hour",
+    "label": "Snooze the card for 1 hour",
+    "reach": "contract",
+    "channel": "inf:cards:snooze",
+    "command": "cards.snooze-hour"
+  },
+  {
+    "id": "cards.snooze-tonight",
+    "label": "Snooze the card until tonight",
+    "reach": "contract",
+    "channel": "inf:cards:snooze",
+    "command": "cards.snooze-tonight"
+  },
+  {
+    "id": "cards.snooze-tomorrow",
+    "label": "Snooze the card until tomorrow",
+    "reach": "contract",
+    "channel": "inf:cards:snooze",
+    "command": "cards.snooze-tomorrow"
+  },
+  {
+    "id": "cards.maximize",
+    "label": "Maximize or restore the card",
+    "reach": "contract",
+    "channel": "inf:settings:appearance:set",
+    "command": "cards.maximize"
+  },
+  {
+    "id": "cards.open-page",
+    "label": "Open the card's web page",
+    "reach": "contract",
+    "channel": "inf:cards:open-page"
+  },
+  {
+    "id": "cards.show-past",
+    "label": "Open a closed card again, read-only",
+    "reach": "contract",
+    "channel": "inf:cards:show-past"
+  },
+  {
+    "id": "cards.snooze",
+    "label": "Open the snooze menu",
+    "reach": "window",
+    "command": "cards.snooze"
+  },
+  { "id": "cards.next", "label": "Show the next card", "reach": "window", "command": "cards.next" },
+  {
+    "id": "cards.previous",
+    "label": "Show the previous card",
+    "reach": "window",
+    "command": "cards.previous"
+  },
+  {
+    "id": "cards.next-new",
+    "label": "Show the next new card",
+    "reach": "window",
+    "command": "cards.next-new"
+  },
+  {
+    "id": "move.page-down",
+    "label": "Scroll down a page",
+    "reach": "window",
+    "command": "move.page-down"
+  },
+  {
+    "id": "move.page-up",
+    "label": "Scroll up a page",
+    "reach": "window",
+    "command": "move.page-up"
+  },
+  { "id": "move.first", "label": "Scroll to the top", "reach": "window", "command": "move.first" },
+  { "id": "move.last", "label": "Scroll to the end", "reach": "window", "command": "move.last" },
+  {
+    "id": "message.scroll-card-down",
+    "label": "Scroll the card down while typing",
+    "reach": "window",
+    "command": "message.scroll-card-down"
+  },
+  {
+    "id": "message.scroll-card-up",
+    "label": "Scroll the card up while typing",
+    "reach": "window",
+    "command": "message.scroll-card-up"
+  },
+  { "id": "cards.toggle-details", "label": "Open or fold a details section", "reach": "window" },
+  {
+    "id": "cards.next-question",
+    "label": "Go to the next question",
+    "reach": "window",
+    "command": "cards.next-question"
+  },
+  {
+    "id": "cards.previous-question",
+    "label": "Go to the previous question",
+    "reach": "window",
+    "command": "cards.previous-question"
+  },
+  {
+    "id": "cards.unanswered-question",
+    "label": "Go to the next unanswered question",
+    "reach": "window",
+    "command": "cards.unanswered-question"
+  },
+  {
+    "id": "cards.next-revision",
+    "label": "Go to the next revised area",
+    "reach": "window",
+    "command": "cards.next-revision"
+  },
+  {
+    "id": "cards.find",
+    "label": "Find words in the card",
+    "reach": "window",
+    "command": "cards.find"
+  },
+  {
+    "id": "cards.find-next",
+    "label": "Go to the next match",
+    "reach": "window",
+    "command": "cards.find-next"
+  },
+  {
+    "id": "cards.find-previous",
+    "label": "Go to the previous match",
+    "reach": "window",
+    "command": "cards.find-previous"
+  },
+  {
+    "id": "focus.card-body",
+    "label": "Go to the card's body",
+    "reach": "window",
+    "command": "focus.card-body"
+  },
+  {
+    "id": "focus.card-actions",
+    "label": "Go to the card's buttons",
+    "reach": "window",
+    "command": "focus.card-actions"
+  },
+  {
+    "id": "focus.card-reply",
+    "label": "Go to the card's reply field",
+    "reach": "window",
+    "command": "focus.card-reply"
+  },
+  {
+    "id": "cards.thread",
+    "label": "Show or hide the card's thread",
+    "reach": "window",
+    "command": "cards.thread"
+  },
+  {
+    "id": "cards.thread-new",
+    "label": "Go to the thread's new messages",
+    "reach": "window",
+    "command": "cards.thread-new"
+  },
+  {
+    "id": "cards.point-at",
+    "label": "Point at a part of the card",
+    "reach": "window",
+    "command": "cards.point-at"
+  },
+  {
+    "id": "cards.cursor",
+    "label": "Move a cursor in the card",
+    "reach": "window",
+    "command": "cards.cursor"
+  },
+  {
+    "id": "cards.select-words",
+    "label": "Select words in the card",
+    "reach": "window",
+    "command": "cards.select-words"
+  },
+  {
+    "id": "cards.sound",
+    "label": "Play or pause the card's sound",
+    "reach": "window",
+    "command": "cards.sound"
+  },
+  {
+    "id": "cards.attach",
+    "label": "Attach a file or picture to the reply",
+    "reach": "desktop",
+    "channel": "inf:files:choose"
+  },
+  {
+    "id": "viewer.save-picture",
+    "label": "Save the picture or file in the viewer",
+    "reach": "desktop",
+    "channel": "inf:cards:save-picture",
+    "command": "viewer.save-picture"
+  },
+  {
+    "id": "cards.view-file",
+    "label": "Open a file on the card",
+    "reach": "desktop",
+    "channel": "inf:cards:view-file"
+  },
+  {
+    "id": "cards.save-file",
+    "label": "Save a file from the card",
+    "reach": "desktop",
+    "channel": "inf:cards:save-file"
+  },
+  {
+    "id": "cards.open-link",
+    "label": "Open a link in the card",
+    "reach": "desktop",
+    "channel": "inf:app:open-external"
+  }
+]
