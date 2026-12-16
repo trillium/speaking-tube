@@ -1,0 +1,25 @@
+[project]
+name = "speaking-tube-training"
+version = "0.0.0"
+description = "Fine-tunes Laya on recorded rows with PyTorch on Apple Silicon (Metal)."
+requires-python = ">=3.12,<3.14"
+dependencies = [
+  "huggingface-hub",
+  "laya==0.6.0",
+  "numpy",
+  "onnx",
+  "onnxruntime",
+  "onnxscript",
+  "safetensors",
+  "torch",
+  "transformers",
+]
+
+[dependency-groups]
+dev = ["ruff"]
+
+[tool.ruff]
+line-length = 100
+
+[tool.ruff.lint]
+extend-select = ["I", "UP", "B"]
