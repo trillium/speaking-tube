@@ -1,0 +1,40 @@
+{
+  "name": "speaking-tube",
+  "version": "0.0.0",
+  "private": true,
+  "description": "Control Infinitary by voice or text in your own words: a small local decision model picks the UI action, with no fixed grammar.",
+  "license": "MIT",
+  "author": "Trillium Smith",
+  "repository": {
+    "type": "git",
+    "url": "git+https://github.com/trillium/speaking-tube.git"
+  },
+  "type": "module",
+  "packageManager": "pnpm@11.1.2",
+  "engines": {
+    "node": ">=24"
+  },
+  "scripts": {
+    "setup": "node scripts/setup.ts",
+    "record": "node scripts/record.ts",
+    "train": "node scripts/train.ts",
+    "eval": "node eval/run.ts",
+    "lint": "biome check --error-on-warnings .",
+    "format": "biome check --write .",
+    "typecheck": "tsc --noEmit",
+    "test": "vitest run"
+  },
+  "dependencies": {
+    "@receptron/laya": "0.2.0",
+    "onnxruntime-node": "1.31.1",
+    "ws": "8.23.0",
+    "zod": "4.6.6"
+  },
+  "devDependencies": {
+    "@biomejs/biome": "2.5.8",
+    "@types/node": "24.13.3",
+    "@types/ws": "8.18.1",
+    "typescript": "5.9.3",
+    "vitest": "4.1.12"
+  }
+}

@@ -1,0 +1,199 @@
+[
+  {
+    "id": "cards.view",
+    "label": "Switch between the card stack and the card list",
+    "reach": "contract",
+    "channel": "inf:settings:appearance:set",
+    "command": "cards.view"
+  },
+  {
+    "id": "project-focus.open",
+    "label": "Focus on a project",
+    "reach": "contract",
+    "channel": "inf:settings:layout:set",
+    "command": "project-focus.open"
+  },
+  {
+    "id": "project-focus.clear",
+    "label": "Show all projects",
+    "reach": "contract",
+    "channel": "inf:settings:layout:set",
+    "command": "project-focus.clear"
+  },
+  {
+    "id": "crew-grouping.toggle",
+    "label": "Group the crew by project or computer",
+    "reach": "contract",
+    "channel": "inf:settings:appearance:set",
+    "command": "crew-grouping.toggle"
+  },
+  {
+    "id": "navigation.toggle-panel",
+    "label": "Fold or open a side panel",
+    "reach": "contract",
+    "channel": "inf:settings:layout:set"
+  },
+  {
+    "id": "size.larger",
+    "label": "Make everything larger",
+    "reach": "contract",
+    "channel": "inf:settings:appearance:set",
+    "command": "size.larger"
+  },
+  {
+    "id": "size.smaller",
+    "label": "Make everything smaller",
+    "reach": "contract",
+    "channel": "inf:settings:appearance:set",
+    "command": "size.smaller"
+  },
+  {
+    "id": "size.reset",
+    "label": "Return to the usual size",
+    "reach": "contract",
+    "channel": "inf:settings:appearance:set",
+    "command": "size.reset"
+  },
+  {
+    "id": "ambient.toggle",
+    "label": "Play or stop ambient music",
+    "reach": "contract",
+    "channel": "inf:settings:appearance:set",
+    "command": "ambient.toggle"
+  },
+  {
+    "id": "whats-new.show",
+    "label": "Show what's new",
+    "reach": "contract",
+    "channel": "inf:release-notes:show",
+    "command": "whats-new.show"
+  },
+  {
+    "id": "updates.now",
+    "label": "Update now",
+    "reach": "contract",
+    "channel": "inf:update:install",
+    "command": "updates.now"
+  },
+  {
+    "id": "updates.later",
+    "label": "Update later",
+    "reach": "contract",
+    "channel": "inf:update:later",
+    "command": "updates.later"
+  },
+  {
+    "id": "commands.search",
+    "label": "Search commands and cards",
+    "reach": "window",
+    "command": "commands.search"
+  },
+  {
+    "id": "cancel",
+    "label": "Cancel or step back (Escape)",
+    "reach": "window",
+    "command": "cancel"
+  },
+  {
+    "id": "cards.go-to",
+    "label": "Go to a named card",
+    "reach": "window",
+    "command": "cards.go-to"
+  },
+  {
+    "id": "panels.go-to",
+    "label": "Go to a named panel",
+    "reach": "window",
+    "command": "panels.go-to"
+  },
+  {
+    "id": "views.left",
+    "label": "Show the view on the left",
+    "reach": "window",
+    "command": "views.left"
+  },
+  {
+    "id": "views.right",
+    "label": "Show the view on the right",
+    "reach": "window",
+    "command": "views.right"
+  },
+  {
+    "id": "regions.next",
+    "label": "Go to the next part of the window",
+    "reach": "window",
+    "command": "regions.next"
+  },
+  {
+    "id": "regions.previous",
+    "label": "Go to the previous part of the window",
+    "reach": "window",
+    "command": "regions.previous"
+  },
+  {
+    "id": "regions.left",
+    "label": "Go to the part on the left",
+    "reach": "window",
+    "command": "regions.left"
+  },
+  {
+    "id": "regions.right",
+    "label": "Go to the part on the right",
+    "reach": "window",
+    "command": "regions.right"
+  },
+  {
+    "id": "regions.up",
+    "label": "Go to the part above",
+    "reach": "window",
+    "command": "regions.up"
+  },
+  {
+    "id": "regions.down",
+    "label": "Go to the part below",
+    "reach": "window",
+    "command": "regions.down"
+  },
+  { "id": "move.left", "label": "Move left", "reach": "window", "command": "move.left" },
+  { "id": "move.right", "label": "Move right", "reach": "window", "command": "move.right" },
+  { "id": "move.up", "label": "Move up", "reach": "window", "command": "move.up" },
+  { "id": "move.down", "label": "Move down", "reach": "window", "command": "move.down" },
+  { "id": "crew.browse", "label": "Browse the crew", "reach": "window", "command": "crew.browse" },
+  {
+    "id": "computers.next",
+    "label": "Show the next work computers",
+    "reach": "window",
+    "command": "computers.next"
+  },
+  {
+    "id": "computers.previous",
+    "label": "Show the previous work computers",
+    "reach": "window",
+    "command": "computers.previous"
+  },
+  {
+    "id": "panel:knowledge/open",
+    "label": "Open the Knowledge browser",
+    "reach": "window",
+    "command": "panel:knowledge/open"
+  },
+  {
+    "id": "updates.show",
+    "label": "Show the available update",
+    "reach": "window",
+    "command": "updates.show"
+  },
+  {
+    "id": "first-mates.open",
+    "label": "Switch first mate",
+    "reach": "desktop",
+    "channel": "inf:devices:show-first-mate",
+    "command": "first-mates.open"
+  },
+  {
+    "id": "navigation.window-control",
+    "label": "Minimize, maximize or close the window",
+    "reach": "desktop",
+    "channel": "inf:window:control"
+  }
+]

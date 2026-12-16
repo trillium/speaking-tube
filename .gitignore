@@ -1,0 +1,13 @@
+node_modules/
+coverage/
+.DS_Store
+.env
+
+# Weights: filled by `pnpm run setup` and `pnpm train`.
+models/
+
+# Recorded rows hold the text of the cards on screen, so they stay on this computer.
+data/runs/
+
+.venv/
+__pycache__/

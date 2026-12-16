@@ -1,0 +1,340 @@
+[
+  {
+    "id": "settings.appearance",
+    "label": "Change the theme, language, fonts, card size or sound",
+    "reach": "contract",
+    "channel": "inf:settings:appearance:set"
+  },
+  {
+    "id": "settings.first-mate-model",
+    "label": "Choose the first mate's model",
+    "reach": "contract",
+    "channel": "inf:settings:firstmate-model:set"
+  },
+  {
+    "id": "settings.first-mate-account",
+    "label": "Choose the first mate's account",
+    "reach": "contract",
+    "channel": "inf:settings:firstmate-account:set"
+  },
+  {
+    "id": "settings.notifications",
+    "label": "Change notifications",
+    "reach": "contract",
+    "channel": "inf:settings:notifications:set"
+  },
+  {
+    "id": "settings.dictation",
+    "label": "Change dictation settings",
+    "reach": "contract",
+    "channel": "inf:settings:dictation:set"
+  },
+  {
+    "id": "settings.presence",
+    "label": "Start at login, or show in the Dock",
+    "reach": "contract",
+    "channel": "inf:presence:set"
+  },
+  {
+    "id": "settings.crew-actions",
+    "label": "Choose how much the crew does without asking",
+    "reach": "contract",
+    "channel": "inf:settings:crew-actions:set"
+  },
+  {
+    "id": "settings.cost-limit",
+    "label": "Set the task cost limit",
+    "reach": "contract",
+    "channel": "inf:settings:cost-limit:set"
+  },
+  {
+    "id": "settings.own-panels",
+    "label": "Turn your own panels on or off",
+    "reach": "contract",
+    "channel": "inf:settings:panels:set"
+  },
+  {
+    "id": "settings.panel-layout",
+    "label": "Move or hide a panel",
+    "reach": "contract",
+    "channel": "inf:settings:layout:set"
+  },
+  {
+    "id": "updates.check",
+    "label": "Check for updates",
+    "reach": "contract",
+    "channel": "inf:update:check",
+    "command": "updates.check"
+  },
+  {
+    "id": "settings.update-channel",
+    "label": "Switch between stable and alpha updates",
+    "reach": "contract",
+    "channel": "inf:update:channel"
+  },
+  {
+    "id": "settings.add-account",
+    "label": "Add an AI subscription",
+    "reach": "contract",
+    "channel": "inf:accounts:add"
+  },
+  {
+    "id": "settings.toggle-account",
+    "label": "Turn an account on or off",
+    "reach": "contract",
+    "channel": "inf:accounts:set-enabled"
+  },
+  {
+    "id": "settings.remove-account",
+    "label": "Remove an account",
+    "reach": "contract",
+    "channel": "inf:accounts:remove"
+  },
+  {
+    "id": "allowance.recheck",
+    "label": "Recheck allowance",
+    "reach": "contract",
+    "channel": "inf:quota:refresh",
+    "command": "allowance.recheck"
+  },
+  {
+    "id": "allowance.budget",
+    "label": "Set a spending budget",
+    "reach": "contract",
+    "channel": "inf:accounts:budget",
+    "command": "allowance.budget"
+  },
+  {
+    "id": "allowance.reader",
+    "label": "Set an allowance reader",
+    "reach": "contract",
+    "channel": "inf:accounts:allowance-reader",
+    "command": "allowance.reader"
+  },
+  {
+    "id": "models.check",
+    "label": "Check for new models",
+    "reach": "contract",
+    "channel": "inf:models:check",
+    "command": "models.check"
+  },
+  {
+    "id": "settings.model-levels",
+    "label": "Add or remove a model from a level",
+    "reach": "contract",
+    "channel": "inf:models:slots:set"
+  },
+  {
+    "id": "settings.model-speed",
+    "label": "Set a model's speed",
+    "reach": "contract",
+    "channel": "inf:models:speed:set"
+  },
+  {
+    "id": "settings.model-reasoning",
+    "label": "Set a model's reasoning",
+    "reach": "contract",
+    "channel": "inf:models:reasoning:set"
+  },
+  {
+    "id": "settings.decision-model",
+    "label": "Turn a decision model's use on or off",
+    "reach": "contract",
+    "channel": "inf:decisions:use:set"
+  },
+  {
+    "id": "settings.add-project",
+    "label": "Add a project",
+    "reach": "contract",
+    "channel": "inf:repos:setup"
+  },
+  {
+    "id": "settings.configure-project",
+    "label": "Change a project's settings",
+    "reach": "contract",
+    "channel": "inf:repos:configure"
+  },
+  {
+    "id": "settings.rename-project",
+    "label": "Rename a project",
+    "reach": "contract",
+    "channel": "inf:projects:rename"
+  },
+  {
+    "id": "settings.project-tags",
+    "label": "Edit a project's tags",
+    "reach": "contract",
+    "channel": "inf:projects:tags"
+  },
+  {
+    "id": "settings.remove-project",
+    "label": "Remove a project",
+    "reach": "contract",
+    "channel": "inf:repos:remove"
+  },
+  {
+    "id": "settings.toggle-runbook",
+    "label": "Turn a runbook on or off",
+    "reach": "contract",
+    "channel": "inf:settings:runbooks:set"
+  },
+  {
+    "id": "usage.unit",
+    "label": "Switch Usage between tokens and dollars",
+    "reach": "contract",
+    "channel": "inf:settings:appearance:set",
+    "command": "usage.unit"
+  },
+  {
+    "id": "settings.save-automation",
+    "label": "Add or change an automation",
+    "reach": "contract",
+    "channel": "inf:automation:save"
+  },
+  {
+    "id": "settings.toggle-automation",
+    "label": "Turn an automation on or off",
+    "reach": "contract",
+    "channel": "inf:automation:state"
+  },
+  {
+    "id": "automation.pause-all",
+    "label": "Pause all automations",
+    "reach": "contract",
+    "channel": "inf:automation:pause-all",
+    "command": "automation.pause-all"
+  },
+  {
+    "id": "settings.delete-automation",
+    "label": "Delete an automation",
+    "reach": "contract",
+    "channel": "inf:automation:delete"
+  },
+  {
+    "id": "settings.sign-in-integration",
+    "label": "Sign in to an integration",
+    "reach": "contract",
+    "channel": "inf:integrations:sign-in"
+  },
+  {
+    "id": "settings.integration-rule",
+    "label": "Change what an integration may do",
+    "reach": "contract",
+    "channel": "inf:integrations:rule"
+  },
+  {
+    "id": "settings.remove-integration",
+    "label": "Remove an integration",
+    "reach": "contract",
+    "channel": "inf:integrations:remove"
+  },
+  {
+    "id": "settings.secret",
+    "label": "Add or change a secret",
+    "reach": "contract",
+    "channel": "inf:secrets:entry"
+  },
+  {
+    "id": "settings.invite-device",
+    "label": "Make a link to add a device",
+    "reach": "contract",
+    "channel": "inf:devices:invite"
+  },
+  {
+    "id": "settings.device-ability",
+    "label": "Change what a device may do",
+    "reach": "contract",
+    "channel": "inf:devices:set-ability"
+  },
+  {
+    "id": "settings.remove-device",
+    "label": "Remove a device",
+    "reach": "contract",
+    "channel": "inf:devices:remove"
+  },
+  {
+    "id": "devices.try-again",
+    "label": "Try again to reach your computers",
+    "reach": "contract",
+    "channel": "inf:devices:try-again",
+    "command": "devices.try-again"
+  },
+  {
+    "id": "devices.update-now",
+    "label": "Update a waiting computer now",
+    "reach": "contract",
+    "channel": "inf:devices:update",
+    "command": "devices.update-now"
+  },
+  {
+    "id": "settings.sharing",
+    "label": "Change sharing",
+    "reach": "contract",
+    "channel": "inf:settings:sharing:set"
+  },
+  {
+    "id": "settings.open",
+    "label": "Open Settings",
+    "reach": "window",
+    "command": "settings.open"
+  },
+  { "id": "settings.leave", "label": "Leave Settings (Back)", "reach": "window" },
+  { "id": "settings.section", "label": "Open a Settings section by name", "reach": "window" },
+  {
+    "id": "settings.keyboard",
+    "label": "Open Keyboard settings",
+    "reach": "window",
+    "command": "settings.keyboard"
+  },
+  {
+    "id": "settings.panels",
+    "label": "Open Panels settings",
+    "reach": "window",
+    "command": "settings.panels"
+  },
+  {
+    "id": "settings.runbooks",
+    "label": "Open Runbooks",
+    "reach": "window",
+    "command": "settings.runbooks"
+  },
+  { "id": "settings.usage", "label": "Open Usage", "reach": "window", "command": "settings.usage" },
+  {
+    "id": "settings.automation",
+    "label": "Open Automation",
+    "reach": "window",
+    "command": "settings.automation"
+  },
+  {
+    "id": "settings.integrations",
+    "label": "Open Integrations",
+    "reach": "window",
+    "command": "settings.integrations"
+  },
+  {
+    "id": "settings.secrets",
+    "label": "Open Secrets",
+    "reach": "window",
+    "command": "settings.secrets"
+  },
+  { "id": "usage.wrapped", "label": "Open Wrapped", "reach": "window", "command": "usage.wrapped" },
+  {
+    "id": "settings.change-key",
+    "label": "Change a command's key",
+    "reach": "desktop",
+    "channel": "inf:keyboard:save"
+  },
+  {
+    "id": "runbooks.open-folder",
+    "label": "Open your runbooks folder",
+    "reach": "desktop",
+    "channel": "inf:app:open-runbook-folder",
+    "command": "runbooks.open-folder"
+  },
+  {
+    "id": "settings.reset-app",
+    "label": "Reset Infinitary",
+    "reach": "desktop",
+    "channel": "inf:app:reset"
+  }
+]
