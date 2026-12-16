@@ -1,0 +1,67 @@
+# Fine-tunes Laya on a self-hosted Apple Silicon Mac, whose GPU (Metal) GitHub's own runners lack.
+# It trains on the rows in the repository. Rows kept out of git are trained with `pnpm train` instead.
+name: Train
+
+# Started by hand, and only by someone who can write to the repository: the job runs on the Mac
+# itself, not in a virtual machine, so a pull request must never start it.
+on:
+  workflow_dispatch:
+    inputs:
+      epochs:
+        description: Passes over the rows
+        default: "4"
+
+permissions:
+  contents: read
+
+concurrency: train
+
+jobs:
+  train:
+    # The repository variable TRAINING_RUNNER holds the runner's label or labels, as JSON.
+    runs-on: ${{ fromJSON(vars.TRAINING_RUNNER || '["self-hosted", "macOS", "ARM64"]') }}
+    timeout-minutes: 120
+    steps:
+      # First, so that every later step leaves the Mac user's home folder alone. The empty
+      # credential.helper drops the keychain helper that Apple's git turns on.
+      - name: Keep the job in its work folder
+        run: |
+          mkdir -p "$RUNNER_TEMP/home"
+          {
+            echo "HOME=$RUNNER_TEMP/home"
+            echo "TMPDIR=$RUNNER_TEMP"
+            echo "UV_PYTHON_PREFERENCE=only-managed"
+            echo "GIT_CONFIG_COUNT=1"
+            echo "GIT_CONFIG_KEY_0=credential.helper"
+            echo "GIT_CONFIG_VALUE_0="
+          } >> "$GITHUB_ENV"
+      - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
+        with:
+          persist-credentials: false
+      - uses: pnpm/action-setup@73e46992e05b19abd31f2f3c20e0e7370d762115 # v6.1.1
+        with:
+          dest: ${{ runner.temp }}/pnpm
+      - uses: actions/setup-node@8fccf151e3ba8038c300f83b40c8fd1e94f9c5ce # v7.2.0
+        with:
+          node-version: 24
+      - uses: astral-sh/setup-uv@36300bab3f61b84e19f32b6bd26b7897f3c7e951 # v10.4.2
+      - run: pnpm install --frozen-lockfile
+      - run: pnpm run setup
+      - name: Train
+        env:
+          EPOCHS: ${{ inputs.epochs }}
+        run: pnpm train --epochs "$EPOCHS"
+      - name: Compare with the published model
+        run: |
+          {
+            echo '```'
+            node eval/run.ts
+            echo '```'
+          } | tee -a "$GITHUB_STEP_SUMMARY"
+      - uses: actions/upload-artifact@cf430e030ddbb5b0abf93d22962f4752f3646cd9 # v7.0.2
+        with:
+          name: laya-fine-tuned
+          path: |
+            models/tuned/report.json
+            models/tuned/onnx
+          retention-days: 7
