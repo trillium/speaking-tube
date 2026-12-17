@@ -7,9 +7,10 @@ import { dirname, join } from "node:path";
 import { text } from "node:stream/consumers";
 import { fileURLToPath } from "node:url";
 import { z } from "zod";
-import { instructionsFor } from "./instructions.ts";
+import { type CallItem, exampleFor, instructionsFor } from "./instructions.ts";
 import {
   type Done,
+  type ToolCard,
   toolCards,
   tools,
   updateOf,
@@ -32,6 +33,9 @@ export type LiveOptions = {
   port?: number;
   speaks?: Speaks;
 };
+
+/** What the page starts each call with. */
+export type Setup = { instructions: string; tools: ToolCard[]; example: CallItem[] };
 
 export type Live = { address: string; update(update: Update): void; close(): Promise<void> };
 
@@ -70,9 +74,11 @@ export async function serveLive(options: LiveOptions): Promise<Live> {
     if (pathname === "/")
       return send(200, "text/html", await readFile(join(here, "page/index.html")));
     if (pathname === "/setup") {
-      const setup = {
-        instructions: instructionsFor(await waitingCards(window)),
-        tools: await toolCards(window),
+      const [cards, commands] = await Promise.all([waitingCards(window), window.commands()]);
+      const setup: Setup = {
+        instructions: instructionsFor(cards, commands),
+        tools: toolCards(commands),
+        example: exampleFor(commands),
       };
       return send(200, "application/json", JSON.stringify(setup));
     }

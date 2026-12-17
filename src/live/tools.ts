@@ -1,5 +1,5 @@
 import { z } from "zod";
-import type { Infinitary } from "../infinitary.ts";
+import type { Infinitary, WindowCommand } from "../infinitary.ts";
 import type { Update } from "./updates.ts";
 
 const cardsSchema = z.array(
@@ -78,11 +78,11 @@ export type ToolCard = Pick<Tool, "name" | "description"> & { parameters: object
  * The tools as the page hands them to the voice. Every command goes in by name, also those refused
  * right now: a call outlasts what is on screen, and a small model chooses well from names.
  */
-export async function toolCards(window: Window): Promise<ToolCard[]> {
-  const commands = [...new Set((await window.commands()).map(({ label }) => label))];
+export function toolCards(commands: readonly WindowCommand[]): ToolCard[] {
+  const labels = [...new Set(commands.map(({ label }) => label))];
   return tools.map(({ name, description, parameters }) => ({
     name,
     description,
-    parameters: parameters(commands),
+    parameters: parameters(labels),
   }));
 }

@@ -15,6 +15,7 @@ export class Transcript {
 
   /** Answers whether the event changed a line. */
   add(event: TransportEvent): boolean {
+    if (event.type === "conversation.item.retrieved") return this.#heard(event.item);
     if (!("item_id" in event) || typeof event.item_id !== "string") return false;
     const id = event.item_id;
     switch (event.type) {
@@ -35,6 +36,17 @@ export class Transcript {
   /** Adds what happened in the window. */
   note(text: string): void {
     this.#lines.set(`window ${this.#lines.size}`, { who: "window", text });
+  }
+
+  /** The speech server's copy of a reply it cut off holds only the words that were heard. */
+  #heard(item: unknown): boolean {
+    const { id, content } = (item ?? {}) as { id?: unknown; content?: unknown };
+    if (typeof id !== "string" || !Array.isArray(content)) return false;
+    if (this.#lines.get(id)?.who !== "voice") return false;
+    const words = content.map((part: { transcript?: unknown; text?: unknown }) =>
+      [part.transcript, part.text].find((text) => typeof text === "string"),
+    );
+    return this.#put(id, "voice", words.join(" ").trim());
   }
 
   #put(id: string, who: Line["who"], text: unknown): boolean {

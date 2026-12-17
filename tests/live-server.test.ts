@@ -26,6 +26,7 @@ beforeAll(async () => {
       commands: async () => [
         { id: "cards.next", label: "Next card" },
         { id: "cards.sound", label: "Play the sound", refusal: "There is none" },
+        { id: "panel:now/board-backlog", label: "Backlog" },
       ],
       run,
     },
@@ -61,7 +62,28 @@ test("a call is passed to the speech server and its answer passed back", async (
 test("a call starts with the waiting cards and the window's commands by name", async () => {
   const { instructions, tools } = await (await fetch(`${live.address}/setup`)).json();
   expect(instructions).toContain('"Pick a name" (asks for a choice)');
-  expect(tools[1].parameters.properties.command.enum).toEqual(["Next card", "Play the sound"]);
+  expect(tools[1].parameters.properties.command.enum).toEqual([
+    "Next card",
+    "Play the sound",
+    "Backlog",
+  ]);
+});
+
+// Infinitary's window names about half its commands otherwise than speaking-tube's action list.
+test("the voice is taught with the names this window gives its commands", async () => {
+  const { instructions, example } = await (await fetch(`${live.address}/setup`)).json();
+  expect(instructions).toContain('"go to the next card" is use_window with "Next card".');
+  // The window here has no task board, so the voice is not taught a name for it.
+  expect(instructions).not.toContain("open the board");
+  const calls = example.filter(({ type }: { type: string }) => type === "function_call");
+  expect(calls).toEqual([
+    {
+      type: "function_call",
+      call_id: "example",
+      name: "use_window",
+      arguments: '{"command":"Backlog"}',
+    },
+  ]);
 });
 
 test("the voice sees the cards, runs a command, and hears why one is refused", async () => {

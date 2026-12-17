@@ -70,3 +70,25 @@ test("lines stay in the order they were said when the words arrive late", () => 
     { who: "window", text: "Next card" },
   ]);
 });
+
+test("a reply the person talked over keeps only the words that were heard", () => {
+  const transcript = new Transcript();
+  transcript.add({
+    type: "response.output_audio_transcript.done",
+    item_id: "story",
+    transcript: "Once upon a time there was a lighthouse.",
+  });
+  // The speech server's own copy of the reply, once it was cut after four words.
+  const heard = {
+    type: "conversation.item.retrieved",
+    item: {
+      id: "story",
+      type: "message",
+      role: "assistant",
+      status: "incomplete",
+      content: [{ type: "output_audio", transcript: "Once upon a time" }],
+    },
+  };
+  expect(transcript.add(heard)).toBe(true);
+  expect(transcript.lines).toEqual([{ who: "voice", text: "Once upon a time" }]);
+});

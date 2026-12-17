@@ -12,6 +12,7 @@ import {
   RealtimeSession,
   tool,
 } from "@openai/agents-realtime";
+import type { CallItem } from "../instructions.ts";
 import type { Done, ToolCard } from "../tools.ts";
 import type { Told } from "../updates.ts";
 import { Quiet } from "./quiet.ts";
@@ -21,6 +22,8 @@ import { type Line, Transcript } from "./transcript.ts";
 export type CallOptions = {
   instructions: string;
   tools: ToolCard[];
+  /** Put into the history before the person says anything. */
+  example: CallItem[];
   runTool(name: string, input: unknown): Promise<Done>;
   audio: HTMLAudioElement;
   onLines(lines: Line[]): void;
@@ -130,6 +133,8 @@ export class LiveCall implements Call {
     } finally {
       signal.removeEventListener("abort", giveUp);
     }
+    for (const item of options.example)
+      session.transport.sendEvent({ type: "conversation.item.create", item });
     session.transport.on("connection_change", (status) => {
       if (status === "disconnected" && !call.#ended) options.onDropped();
     });
@@ -139,9 +144,14 @@ export class LiveCall implements Call {
   #listen(options: CallOptions, transcript: Transcript): void {
     const session = this.#session;
     const quiet = this.#quiet;
-    this.#stopWatching = watchPlayback(options.audio, (playing) => {
-      quiet.set("playback", playing);
-      options.onSpeaking(playing);
+    let playing = false;
+    /** The reply whose words came last, and one the person talked over. */
+    let reply: string | undefined;
+    let cut: string | undefined;
+    this.#stopWatching = watchPlayback(options.audio, (now) => {
+      playing = now;
+      quiet.set("playback", now);
+      options.onSpeaking(now);
     });
     session.on("agent_tool_start", () => quiet.set("tool", true));
     session.on("agent_tool_end", () => quiet.set("tool", false));
@@ -151,8 +161,18 @@ export class LiveCall implements Call {
     session.on("transport_event", (event) => {
       const { type } = event;
       if (transcript.add(event)) options.onLines(transcript.lines);
-      if (type === "input_audio_buffer.speech_started") quiet.set("person", true);
+      if (type === "response.output_audio_transcript.delta") reply = event.item_id;
+      if (type === "input_audio_buffer.speech_started") {
+        quiet.set("person", true);
+        if (playing) cut = reply;
+      }
       if (type === "input_audio_buffer.speech_stopped") quiet.set("person", false);
+      // The whole reply was written before it was said. By the end of the person's turn the speech
+      // server has kept only what was heard of it, and answers with that.
+      if (type === "input_audio_buffer.committed" && cut) {
+        session.transport.sendEvent({ type: "conversation.item.retrieve", item_id: cut });
+        cut = undefined;
+      }
       if (type === "response.created") quiet.set("reply", true);
       if (type === "response.done") quiet.set("reply", false);
     });

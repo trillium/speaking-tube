@@ -1,4 +1,5 @@
-import type { Done, ToolCard } from "../tools.ts";
+import type { Setup } from "../server.ts";
+import type { Done } from "../tools.ts";
 import type { Told } from "../updates.ts";
 import { LiveCall } from "./call.ts";
 import { LiveSession } from "./session.ts";
@@ -8,8 +9,6 @@ const button = document.querySelector("button") as HTMLButtonElement;
 const state = document.querySelector("output") as HTMLOutputElement;
 const said = document.querySelector("ol") as HTMLOListElement;
 const audio = new Audio();
-
-type Setup = { instructions: string; tools: ToolCard[] };
 
 function show(text: string, inCall: boolean): void {
   state.textContent = text;
