@@ -1,0 +1,49 @@
+/**
+ * What was said, line by line, from the call's events.
+ *
+ * Adapted from Happier (MIT, see ../LICENSE-happier), commit 28a25884:
+ * apps/ui/sources/realtime/realtimeVoiceTranscriptBridge.ts, with OpenAI's event names.
+ */
+import type { TransportEvent } from "@openai/agents-realtime";
+
+/** A window line is what really ran: a voice can say it did something it did not. */
+export type Line = { who: "you" | "voice" | "window"; text: string };
+
+export class Transcript {
+  /** In the order things were said: what the person said can arrive after the reply has begun. */
+  readonly #lines = new Map<string, Line>();
+
+  /** Answers whether the event changed a line. */
+  add(event: TransportEvent): boolean {
+    if (!("item_id" in event) || typeof event.item_id !== "string") return false;
+    const id = event.item_id;
+    switch (event.type) {
+      case "input_audio_buffer.committed":
+        this.#lines.set(id, { who: "you", text: "" });
+        return false;
+      case "conversation.item.input_audio_transcription.completed":
+        return this.#put(id, "you", event.transcript);
+      case "response.output_audio_transcript.delta":
+        return this.#put(id, "voice", `${this.#lines.get(id)?.text ?? ""}${event.delta}`);
+      case "response.output_audio_transcript.done":
+        return this.#put(id, "voice", event.transcript);
+      default:
+        return false;
+    }
+  }
+
+  /** Adds what happened in the window. */
+  note(text: string): void {
+    this.#lines.set(`window ${this.#lines.size}`, { who: "window", text });
+  }
+
+  #put(id: string, who: Line["who"], text: unknown): boolean {
+    if (typeof text !== "string") return false;
+    this.#lines.set(id, { who, text });
+    return true;
+  }
+
+  get lines(): Line[] {
+    return [...this.#lines.values()].filter(({ text }) => text.trim() !== "");
+  }
+}

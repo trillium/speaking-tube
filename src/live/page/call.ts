@@ -1,0 +1,185 @@
+/**
+ * One live call: the microphone, the voice, and what was said.
+ *
+ * Adapted from Happier (MIT, see ../LICENSE-happier), commit 28a25884:
+ * apps/ui/sources/realtime/RealtimeVoiceSession.web.tsx and the web half of
+ * apps/ui/sources/utils/platform/microphonePermissions.ts.
+ * ElevenLabs' client is replaced by OpenAI's, which speaks to any server with the Realtime API.
+ */
+import {
+  OpenAIRealtimeWebRTC,
+  RealtimeAgent,
+  RealtimeSession,
+  tool,
+} from "@openai/agents-realtime";
+import type { Done, ToolCard } from "../tools.ts";
+import type { Told } from "../updates.ts";
+import { Quiet } from "./quiet.ts";
+import type { Call } from "./session.ts";
+import { type Line, Transcript } from "./transcript.ts";
+
+export type CallOptions = {
+  instructions: string;
+  tools: ToolCard[];
+  runTool(name: string, input: unknown): Promise<Done>;
+  audio: HTMLAudioElement;
+  onLines(lines: Line[]): void;
+  onSpeaking(speaking: boolean): void;
+  /** The server or the network ended the call. */
+  onDropped(): void;
+  onError(message: string): void;
+};
+
+async function openMicrophone(): Promise<MediaStream> {
+  try {
+    // Without echo cancellation the voice hears itself and stops its own replies.
+    return await navigator.mediaDevices.getUserMedia({ audio: { echoCancellation: true } });
+  } catch (cause) {
+    const denied = cause instanceof DOMException && cause.name === "NotAllowedError";
+    const why = denied ? "This page may not use the microphone." : "No microphone was found.";
+    throw new Error(why, { cause });
+  }
+}
+
+/** Says when sound is coming out, which no event of the speech server's tells. */
+function watchPlayback(audio: HTMLAudioElement, onChange: (playing: boolean) => void): () => void {
+  const context = new AudioContext();
+  const meter = context.createAnalyser();
+  const samples = new Float32Array(meter.fftSize);
+  let source: MediaStreamAudioSourceNode | undefined;
+  let heardAt = 0;
+  let playing = false;
+  const timer = setInterval(() => {
+    if (!source && audio.srcObject instanceof MediaStream) {
+      source = context.createMediaStreamSource(audio.srcObject);
+      source.connect(meter);
+    }
+    meter.getFloatTimeDomainData(samples);
+    if (samples.some((sample) => Math.abs(sample) > 0.005)) heardAt = performance.now();
+    const now = heardAt > 0 && performance.now() - heardAt < 300;
+    if (now !== playing) onChange(now);
+    playing = now;
+  }, 50);
+  return () => {
+    clearInterval(timer);
+    void context.close();
+  };
+}
+
+export class LiveCall implements Call {
+  readonly #session: RealtimeSession;
+  readonly #microphone: MediaStream;
+  readonly #quiet = new Quiet();
+  #stopWatching: () => void = () => {};
+  #ended = false;
+
+  private constructor(session: RealtimeSession, microphone: MediaStream) {
+    this.#session = session;
+    this.#microphone = microphone;
+  }
+
+  static async open(options: CallOptions, signal: AbortSignal): Promise<LiveCall> {
+    const microphone = await openMicrophone();
+    const transcript = new Transcript();
+    const agent = new RealtimeAgent({
+      name: "Infinitary",
+      instructions: options.instructions,
+      tools: options.tools.map(({ name, description, parameters }) =>
+        tool({
+          name,
+          description,
+          parameters: parameters as never,
+          strict: false,
+          async execute(input) {
+            const { answer, shown } = await options.runTool(name, input);
+            if (shown) {
+              transcript.note(shown);
+              options.onLines(transcript.lines);
+            }
+            return JSON.stringify(answer);
+          },
+        }),
+      ),
+    });
+    const session = new RealtimeSession(agent, {
+      transport: new OpenAIRealtimeWebRTC({
+        baseUrl: new URL("/call", location.href).href,
+        mediaStream: microphone,
+        audioElement: options.audio,
+        // The page's own server answers the call, so there is no key to protect.
+        useInsecureApiKey: true,
+      }),
+      config: {
+        audio: {
+          input: {
+            turnDetection: { type: "server_vad", createResponse: true, interruptResponse: true },
+          },
+        },
+      },
+      tracingDisabled: true,
+    });
+    const call = new LiveCall(session, microphone);
+    call.#listen(options, transcript);
+    const giveUp = () => call.end();
+    signal.addEventListener("abort", giveUp, { once: true });
+    try {
+      await session.connect({ apiKey: "none" });
+    } catch (error) {
+      call.end();
+      throw error;
+    } finally {
+      signal.removeEventListener("abort", giveUp);
+    }
+    session.transport.on("connection_change", (status) => {
+      if (status === "disconnected" && !call.#ended) options.onDropped();
+    });
+    return call;
+  }
+
+  #listen(options: CallOptions, transcript: Transcript): void {
+    const session = this.#session;
+    const quiet = this.#quiet;
+    this.#stopWatching = watchPlayback(options.audio, (playing) => {
+      quiet.set("playback", playing);
+      options.onSpeaking(playing);
+    });
+    session.on("agent_tool_start", () => quiet.set("tool", true));
+    session.on("agent_tool_end", () => quiet.set("tool", false));
+    session.on("error", ({ error }) => {
+      if (!this.#ended) options.onError(messageOf(error));
+    });
+    session.on("transport_event", (event) => {
+      const { type } = event;
+      if (transcript.add(event)) options.onLines(transcript.lines);
+      if (type === "input_audio_buffer.speech_started") quiet.set("person", true);
+      if (type === "input_audio_buffer.speech_stopped") quiet.set("person", false);
+      if (type === "response.created") quiet.set("reply", true);
+      if (type === "response.done") quiet.set("reply", false);
+    });
+  }
+
+  /** Passes on an update once nobody is talking. Aloud, the voice brings it up by itself. */
+  tell({ aloud, text }: Told): void {
+    this.#quiet.whenQuiet(() =>
+      this.#session.transport.sendMessage(text, {}, { triggerResponse: aloud }),
+    );
+  }
+
+  end(): void {
+    if (this.#ended) return;
+    this.#ended = true;
+    this.#quiet.clear();
+    this.#stopWatching();
+    this.#session.close();
+    for (const track of this.#microphone.getTracks()) track.stop();
+  }
+}
+
+function messageOf(error: unknown): string {
+  if (error instanceof Error) return error.message;
+  if (typeof error === "object" && error !== null) {
+    if ("message" in error && typeof error.message === "string") return error.message;
+    if ("error" in error) return messageOf(error.error);
+  }
+  return "The call had a problem.";
+}

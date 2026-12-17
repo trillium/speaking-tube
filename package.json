@@ -19,12 +19,14 @@
     "record": "node scripts/record.ts",
     "train": "node scripts/train.ts",
     "eval": "node eval/run.ts",
+    "live": "node scripts/live.ts",
     "lint": "biome check --error-on-warnings .",
     "format": "biome check --write .",
     "typecheck": "tsc --noEmit",
     "test": "vitest run"
   },
   "dependencies": {
+    "@openai/agents-realtime": "0.23.2",
     "@receptron/laya": "0.2.0",
     "onnxruntime-node": "1.31.1",
     "ws": "8.23.0",
