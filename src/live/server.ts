@@ -1,0 +1,161 @@
+import { once } from "node:events";
+import { readFile } from "node:fs/promises";
+import { createServer, type IncomingMessage, type Server, type ServerResponse } from "node:http";
+import { stripTypeScriptTypes } from "node:module";
+import type { AddressInfo } from "node:net";
+import { dirname, join } from "node:path";
+import { text } from "node:stream/consumers";
+import { fileURLToPath } from "node:url";
+import { z } from "zod";
+import { type CallItem, exampleFor, instructionsFor } from "./instructions.ts";
+import {
+  type Done,
+  type ToolCard,
+  toolCards,
+  tools,
+  updateOf,
+  type WaitingCard,
+  type Window,
+  waitingCards,
+} from "./tools.ts";
+import { type Speaks, tell, type Update } from "./updates.ts";
+
+const CARDS_EVERY_MS = 3000;
+const here = import.meta.dirname;
+const kit = join(dirname(fileURLToPath(import.meta.resolve("@openai/agents-realtime"))), "bundle");
+
+const toolCallSchema = z.object({ name: z.string(), input: z.unknown() });
+
+export type LiveOptions = {
+  window: Window;
+  /** The speech server: anything that answers calls the way OpenAI's Realtime API does. */
+  speech: string;
+  port?: number;
+  speaks?: Speaks;
+};
+
+/** What the page starts each call with. */
+export type Setup = { instructions: string; tools: ToolCard[]; example: CallItem[] };
+
+export type Live = { address: string; update(update: Update): void; close(): Promise<void> };
+
+/** Serves the call page to this computer only, and stands between it, the voice and Infinitary. */
+export async function serveLive(options: LiveOptions): Promise<Live> {
+  const { window, speech, port = 0, speaks } = options;
+  const listeners = new Set<ServerResponse>();
+
+  const update = (news: Update) => {
+    const line = `data: ${JSON.stringify(tell(news, speaks))}\n\n`;
+    for (const listener of listeners) listener.write(line);
+  };
+
+  async function answer(request: IncomingMessage, response: ServerResponse): Promise<void> {
+    const { pathname } = new URL(request.url ?? "/", "http://localhost");
+    const send = (status: number, type: string, body: string | Buffer) =>
+      void response.writeHead(status, { "content-type": type }).end(body);
+
+    if (request.method === "POST") {
+      // A page from elsewhere cannot send these two types without asking first, and is never let.
+      const type = request.headers["content-type"];
+      if (pathname === "/call" && type === "application/sdp") {
+        const call = await fetch(new URL("/v1/realtime/calls", speech), {
+          method: "POST",
+          headers: { "content-type": type },
+          body: await text(request),
+        });
+        return send(call.status, call.headers.get("content-type") ?? "", await call.text());
+      }
+      if (pathname === "/tool" && type === "application/json") {
+        const { name, input } = toolCallSchema.parse(JSON.parse(await text(request)));
+        return send(200, "application/json", JSON.stringify(await runTool(window, name, input)));
+      }
+      return send(404, "text/plain", "Not found");
+    }
+    if (pathname === "/")
+      return send(200, "text/html", await readFile(join(here, "page/index.html")));
+    if (pathname === "/setup") {
+      const [cards, commands] = await Promise.all([waitingCards(window), window.commands()]);
+      const setup: Setup = {
+        instructions: instructionsFor(cards, commands),
+        tools: toolCards(commands),
+        example: exampleFor(commands),
+      };
+      return send(200, "application/json", JSON.stringify(setup));
+    }
+    if (pathname === "/updates") {
+      response.writeHead(200, { "content-type": "text/event-stream", "cache-control": "no-store" });
+      response.write(":\n\n");
+      listeners.add(response);
+      request.once("close", () => listeners.delete(response));
+      return;
+    }
+    const script = /^\/live\/((?:page\/)?\w+\.ts)$/.exec(pathname)?.[1];
+    if (script) {
+      const source = await readFile(join(here, script), "utf8");
+      return send(200, "text/javascript", stripTypeScriptTypes(source));
+    }
+    const bundle = /^\/kit\/([\w-]+\.mjs)$/.exec(pathname)?.[1];
+    if (bundle) return send(200, "text/javascript", await readFile(join(kit, bundle)));
+    send(404, "text/plain", "Not found");
+  }
+
+  const server: Server = createServer((request, response) => {
+    // Another name for this address is a page elsewhere trying to pass as this one.
+    const { port } = server.address() as AddressInfo;
+    if (![`127.0.0.1:${port}`, `localhost:${port}`].includes(request.headers.host ?? ""))
+      return void response.writeHead(403).end();
+    answer(request, response).catch((error) => {
+      console.error(error);
+      if (!response.headersSent) response.writeHead(502, { "content-type": "text/plain" });
+      response.end("The speech server did not answer.");
+    });
+  });
+  server.listen(port, "127.0.0.1");
+  await once(server, "listening");
+
+  const stopWatching = watchCards(window, (card) => update(updateOf(card)));
+  return {
+    address: `http://127.0.0.1:${(server.address() as AddressInfo).port}`,
+    update,
+    async close() {
+      stopWatching();
+      server.closeAllConnections();
+      server.close();
+      await once(server, "close");
+    },
+  };
+}
+
+/** A failure goes back to the voice as words, so it can say what went wrong. */
+async function runTool(window: Window, name: string, input: unknown): Promise<Done> {
+  try {
+    const tool = tools.find((each) => each.name === name);
+    if (!tool) throw new Error(`There is no tool named ${name}.`);
+    return await tool.run(window, input);
+  } catch (error) {
+    return { answer: { error: error instanceof Error ? error.message : "It failed." } };
+  }
+}
+
+/** Reports each card that appears after the first look. */
+function watchCards(window: Window, onNew: (card: WaitingCard) => void): () => void {
+  let known: Set<string> | undefined;
+  let timer: ReturnType<typeof setTimeout>;
+  let stopped = false;
+  const look = async () => {
+    try {
+      const cards = await waitingCards(window);
+      if (stopped) return;
+      if (known) for (const card of cards) if (!known.has(card.id)) onNew(card);
+      known = new Set(cards.map(({ id }) => id));
+    } catch (error) {
+      console.error("Could not read the waiting cards:", error);
+    }
+    if (!stopped) timer = setTimeout(look, CARDS_EVERY_MS);
+  };
+  void look();
+  return () => {
+    stopped = true;
+    clearTimeout(timer);
+  };
+}
