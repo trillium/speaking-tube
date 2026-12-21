@@ -7,7 +7,7 @@
  * make a voice pleasant to talk to are kept.
  */
 import type { WindowCommand } from "../infinitary.ts";
-import type { WaitingCard } from "./tools.ts";
+import { type CardsTold, cardsTold, type WaitingCard } from "./tools.ts";
 import { NOT_SAID } from "./updates.ts";
 
 /**
@@ -32,7 +32,8 @@ const acting = `How to act:
 - Saying it does not do it. Only a use_window call moves the window, so every request to go somewhere, show, open, scroll or find starts with that call, each time, also right after you were talked over. Speak after it ran.`;
 
 const rest = `- The window always shows something, so never ask which card or page the user means.
-- You know which cards waited when the call began, and events tell you of new ones. Call list_cards when one may have been answered since.
+- You know how many cards waited when the call began and the first few titles, and events tell you of new ones. Call list_cards when one may have been answered since.
+- When many cards wait, say how many and name the first two or three.
 - If a tool gives an error, say so plainly.
 - Do nothing the user did not clearly ask for.
 - The user may also just talk with you. Then answer like a person would, without tools, at the length they ask for.
@@ -54,11 +55,21 @@ export function instructionsFor(
     const label = labels.get(id);
     return label ? [`"${said}" is use_window with "${label}".`] : [];
   });
-  const list = cards.map(
-    ({ title, actions }) => `- "${title}" (${actions.length > 0 ? "asks for a choice" : "a note"})`,
-  );
   const meant = meanings.length > 0 ? `\n- ${meanings.join(" ")}` : "";
-  return `${speaking}\n\n${acting}${meant}\n${rest}\n\nCards waiting as the call began:\n${list.join("\n") || "None."}`;
+  return `${speaking}\n\n${acting}${meant}\n${rest}\n\nCards waiting as the call began: ${cardsText(cardsTold(cards))}`;
+}
+
+function cardsText({ shown, asking, putAside, first }: CardsTold): string {
+  if (shown + putAside === 0) return "None.";
+  const aside = putAside > 0 ? `, and ${putAside} more the user put aside` : "";
+  const counts = `${shown} in the window, ${asking} of them asking for a choice${aside}.`;
+  if (first.length === 0) return counts;
+  const which =
+    first.length < shown ? `The first ${first.length}, as the window shows them:` : "They are:";
+  const list = first.map(
+    ({ title, asks }) => `- "${title}" (${asks ? "asks for a choice" : "a note"})`,
+  );
+  return [counts, which, ...list].join("\n");
 }
 
 /** An item of a call's history, as the Realtime API's `conversation.item.create` takes it. */

@@ -3,7 +3,9 @@ import { createServer, request } from "node:http";
 import type { AddressInfo } from "node:net";
 import { text } from "node:stream/consumers";
 import { afterAll, beforeAll, expect, test, vi } from "vitest";
+import { instructionsFor } from "../src/live/instructions.ts";
 import { type Live, serveLive } from "../src/live/server.ts";
+import { tools } from "../src/live/tools.ts";
 
 const cards = [{ id: "c1", title: "Pick a name", actions: [{ id: "a" }] }];
 const run = vi.fn(async (_command: string) => ({ ran: true, message: "ran" }));
@@ -87,7 +89,9 @@ test("the voice is taught with the names this window gives its commands", async 
 });
 
 test("the voice sees the cards, runs a command, and hears why one is refused", async () => {
-  expect(await use("list_cards")).toEqual({ answer: [{ title: "Pick a name", asks: true }] });
+  expect(await use("list_cards")).toEqual({
+    answer: { shown: 1, asking: 1, putAside: 0, first: [{ title: "Pick a name", asks: true }] },
+  });
   expect(await use("use_window", { command: "Next card" })).toEqual({
     answer: { ran: true, message: "ran" },
     shown: "Ran: Next card",
@@ -100,6 +104,49 @@ test("the voice sees the cards, runs a command, and hears why one is refused", a
   expect(await use("use_window", { command: "Fly" })).toHaveProperty("answer.error");
   expect(await use("merge")).toEqual({ answer: { error: "There is no tool named merge." } });
   expect(run).toHaveBeenCalledOnce();
+});
+
+// A real window held 232 cards, 190 of them put aside. With every title in the voice's prompt, it
+// took 11 s to start answering "What cards are waiting for me?", and the caller had moved on.
+test("a long backlog reaches the voice as counts and the first titles the window shows", async () => {
+  const shown = [
+    "Pick a name for the photo backup project",
+    "The bakery website is live",
+    "Merge the login timeout fix?",
+    "The garden planner tests passed",
+    "Choose a colour for the invoice header",
+    "Nightly backup finished with 2 warnings",
+    "Approve the new Spanish wording",
+    "Release notes for 1.4 are drafted",
+    "Which printer should the receipts use?",
+    "The search index was rebuilt",
+    "Keep the old export format?",
+    "Weekly report sent to the team",
+    "Allow the calendar sync to read events?",
+    "Disk cleanup freed 18 GB",
+  ];
+  const aside = ["Rename the garden repo", "Old: try the dark theme", "Pick a font for the menu"];
+  const backlog = [
+    ...shown.map((title, i) => ({ id: `s${i}`, title, actions: i % 2 === 0 ? [{ id: "a" }] : [] })),
+    ...aside.map((title, i) => ({ id: `a${i}`, title, actions: [], minimized: true })),
+  ];
+  const instructions = instructionsFor(backlog, []);
+  expect(instructions).toContain(
+    "14 in the window, 7 of them asking for a choice, and 3 more the user put aside.",
+  );
+  expect(instructions).toContain('- "The search index was rebuilt" (a note)');
+  expect(instructions).not.toContain("Keep the old export format?");
+  expect(instructions).not.toContain("Rename the garden repo");
+
+  const listCards = tools.find(({ name }) => name === "list_cards");
+  const window = { invoke: async () => backlog, commands: async () => [], run };
+  const { answer } = (await listCards?.run(window, {})) ?? {};
+  expect(answer).toMatchObject({ shown: 14, asking: 7, putAside: 3 });
+  expect(answer).toHaveProperty("first.length", 10);
+  expect(answer).toHaveProperty("first.0", {
+    title: "Pick a name for the photo backup project",
+    asks: true,
+  });
 });
 
 test("a page from elsewhere cannot use the tools", async () => {

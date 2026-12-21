@@ -3,9 +3,41 @@ import type { Infinitary, WindowCommand } from "../infinitary.ts";
 import type { Update } from "./updates.ts";
 
 const cardsSchema = z.array(
-  z.object({ id: z.string(), title: z.string(), actions: z.array(z.unknown()).default([]) }),
+  z.object({
+    id: z.string(),
+    title: z.string(),
+    actions: z.array(z.unknown()).default([]),
+    /** The person put it aside, off the stack the window shows. */
+    minimized: z.boolean().optional(),
+  }),
 );
 export type WaitingCard = z.infer<typeof cardsSchema>[number];
+
+/**
+ * How many titles the voice is given at once. A real window held 232 cards, 190 of them put aside:
+ * with every title in its prompt, the model took 11 s to start an answer, and the caller had moved on.
+ */
+export const TITLES_TOLD = 10;
+
+/** What the voice knows of the waiting cards: how many, and the first titles the window shows. */
+export type CardsTold = {
+  shown: number;
+  asking: number;
+  putAside: number;
+  first: { title: string; asks: boolean }[];
+};
+
+export function cardsTold(cards: readonly WaitingCard[]): CardsTold {
+  const shown = cards.filter(({ minimized }) => !minimized);
+  return {
+    shown: shown.length,
+    asking: shown.filter(({ actions }) => actions.length > 0).length,
+    putAside: cards.length - shown.length,
+    first: shown
+      .slice(0, TITLES_TOLD)
+      .map(({ title, actions }) => ({ title, asks: actions.length > 0 })),
+  };
+}
 
 /** What the live voice uses of Infinitary, so a test can stand in for the window. */
 export type Window = Pick<Infinitary, "invoke" | "commands" | "run">;
@@ -39,13 +71,11 @@ const inputSchema = z.object({ command: z.string() });
 export const tools: readonly Tool[] = [
   {
     name: "list_cards",
-    description: "Lists the cards waiting for the user, and whether each one asks for a choice.",
+    description:
+      "Counts the cards waiting for the user and gives the first titles the window shows, with whether each one asks for a choice.",
     parameters: () => ({ type: "object", properties: {} }),
     async run(window) {
-      const cards = await waitingCards(window);
-      return {
-        answer: cards.map((card) => ({ title: card.title, asks: card.actions.length > 0 })),
-      };
+      return { answer: cardsTold(await waitingCards(window)) };
     },
   },
   {
