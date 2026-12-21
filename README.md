@@ -59,7 +59,8 @@ pnpm eval        # now scores both
 
 `pnpm live` serves a page for a live call: you talk, it answers aloud, and you can talk over it. It
 moves around the window in your own words, reads out which cards wait, and speaks up when a new one
-arrives. Everything runs on your own computer. Set it up once. The model that thinks runs in
+arrives. It never presses a card's buttons, so only you answer a card, in the window. Everything runs
+on your own computer. Set it up once. The model that thinks runs in
 [Ollama](https://ollama.com) and takes 36 GB of disk and 22 GB of memory. The models that hear and
 speak take about 5 GB more of each, and the first start downloads them:
 

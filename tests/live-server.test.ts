@@ -8,6 +8,15 @@ import { type Live, serveLive } from "../src/live/server.ts";
 import { tools } from "../src/live/tools.ts";
 
 const cards = [{ id: "c1", title: "Pick a name", actions: [{ id: "a" }] }];
+/** The commands Infinitary's window gives for pressing a card's buttons, in its own words. */
+const pressCard = [
+  { id: "cards.choice-1", label: "Press the recommended choice" },
+  { id: "cards.choice-2", label: "Press the second choice" },
+  { id: "cards.choice-3", label: "Press the third choice" },
+  { id: "cards.choice-4", label: "Press the fourth choice" },
+  { id: "cards.done", label: "Press the note's Done or Got it" },
+  { id: "cards.decline", label: "End the card with none of its choices" },
+];
 const run = vi.fn(async (_command: string) => ({ ran: true, message: "ran" }));
 const offers: string[] = [];
 
@@ -29,6 +38,7 @@ beforeAll(async () => {
         { id: "cards.next", label: "Next card" },
         { id: "cards.sound", label: "Play the sound", refusal: "There is none" },
         { id: "panel:now/board-backlog", label: "Backlog" },
+        ...pressCard,
       ],
       run,
     },
@@ -104,6 +114,21 @@ test("the voice sees the cards, runs a command, and hears why one is refused", a
   expect(await use("use_window", { command: "Fly" })).toHaveProperty("answer.error");
   expect(await use("merge")).toEqual({ answer: { error: "There is no tool named merge." } });
   expect(run).toHaveBeenCalledOnce();
+});
+
+// The window presses a card's buttons when asked from outside, and a call hears the whole room: a
+// stray sound must never answer a card, such as one asking to merge.
+test("the voice cannot press a card's buttons, so only the person answers a card", async () => {
+  const { tools } = await (await fetch(`${live.address}/setup`)).json();
+  const offered: string[] = tools[1].parameters.properties.command.enum;
+  expect(offered.filter((label) => pressCard.some((press) => press.label === label))).toEqual([]);
+  const before = run.mock.calls.length;
+  for (const { label } of pressCard)
+    expect(await use("use_window", { command: label })).toEqual({
+      answer: { ran: false, message: "Only the user answers a card, in the window." },
+      shown: `Did not run: ${label}. Only the user answers a card, in the window.`,
+    });
+  expect(run.mock.calls.length).toBe(before);
 });
 
 // A real window held 232 cards, 190 of them put aside. With every title in the voice's prompt, it

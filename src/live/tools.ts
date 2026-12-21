@@ -65,9 +65,23 @@ type Tool = {
 const inputSchema = z.object({ command: z.string() });
 
 /**
- * What the voice can do. Infinitary refuses commands that answer a card when they come from outside
- * its window, so nothing here can approve, merge or send for the person.
+ * The window's commands that press a card's buttons: its choices, a note's Done and Decline, which
+ * Infinitary lists as WINDOW_PRESS_COMMANDS. The window runs them from outside as their keys would,
+ * and this program's door has full access, so a choice such as Merge is one command away. A call
+ * also hears the room: sounds nobody meant as requests have reached the voice as words. So the voice
+ * never gets them, and only the person answers a card, in the window.
  */
+export const ANSWERS_A_CARD: ReadonlySet<string> = new Set([
+  "cards.choice-1",
+  "cards.choice-2",
+  "cards.choice-3",
+  "cards.choice-4",
+  "cards.done",
+  "cards.decline",
+]);
+const ANSWER_REFUSAL = "Only the user answers a card, in the window.";
+
+/** What the voice can do: read the waiting cards and move the window, never answer a card. */
 export const tools: readonly Tool[] = [
   {
     name: "list_cards",
@@ -89,7 +103,13 @@ export const tools: readonly Tool[] = [
     async run(window, input) {
       const { command } = inputSchema.parse(input);
       const named = (await window.commands()).filter(({ label }) => label === command);
-      const match = named.find(({ refusal }) => !refusal) ?? named[0];
+      const allowed = named.filter(({ id }) => !ANSWERS_A_CARD.has(id));
+      if (named.length > 0 && allowed.length === 0)
+        return {
+          answer: { ran: false, message: ANSWER_REFUSAL },
+          shown: `Did not run: ${command}. ${ANSWER_REFUSAL}`,
+        };
+      const match = allowed.find(({ refusal }) => !refusal) ?? allowed[0];
       if (!match) return { answer: { error: "The window has no such command." } };
       const { ran, message } = match.refusal
         ? { ran: false, message: match.refusal }
@@ -105,11 +125,12 @@ export const tools: readonly Tool[] = [
 export type ToolCard = Pick<Tool, "name" | "description"> & { parameters: object };
 
 /**
- * The tools as the page hands them to the voice. Every command goes in by name, also those refused
- * right now: a call outlasts what is on screen, and a small model chooses well from names.
+ * The tools as the page hands them to the voice. Every command it may use goes in by name, also those
+ * refused right now: a call outlasts what is on screen, and a small model chooses well from names.
  */
 export function toolCards(commands: readonly WindowCommand[]): ToolCard[] {
-  const labels = [...new Set(commands.map(({ label }) => label))];
+  const usable = commands.filter(({ id }) => !ANSWERS_A_CARD.has(id));
+  const labels = [...new Set(usable.map(({ label }) => label))];
   return tools.map(({ name, description, parameters }) => ({
     name,
     description,
