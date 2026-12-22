@@ -204,9 +204,10 @@ export class LiveCall implements Call {
       options.onSpeaking(now);
     });
     session.on("agent_tool_start", () => quiet.set("tool", true));
-    session.on("agent_tool_end", (_context, _agent, called) => {
+    session.on("agent_tool_end", (_context, _agent, called, result) => {
       quiet.set("tool", false);
-      if (called.name === "message_first_mate") readBack = { generated: false };
+      if (called.name === "message_first_mate" && offersReadBack(result))
+        readBack = { generated: false };
     });
     session.on("error", ({ error }) => {
       if (!this.#ended) options.onError(messageOf(error));
@@ -297,6 +298,16 @@ export class LiveCall implements Call {
     this.#stopWatching();
     this.#session.close();
     for (const track of this.#microphone.getTracks()) track.stop();
+  }
+}
+
+/** A refused or failed call has no read-back for the voice to say. */
+function offersReadBack(result: string): boolean {
+  try {
+    const answer: unknown = JSON.parse(result);
+    return typeof answer === "object" && answer !== null && "say" in answer;
+  } catch {
+    return false;
   }
 }
 

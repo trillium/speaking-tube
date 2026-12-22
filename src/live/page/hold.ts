@@ -7,8 +7,8 @@
 export class Hold {
   #armed = false;
   #holding = false;
-  /** Replies the voice will start after a tool call the hold refused to run. */
-  #owed = 0;
+  /** A tool call was refused: the next reply is its continuation. The SDK merges several into one. */
+  #owed = false;
 
   /** A read-back was said whole: the person's next turn is the answer to it. */
   readBackSpoken(): void {
@@ -29,8 +29,8 @@ export class Hold {
 
   /** The speech server began a reply of its own: true when it must be cancelled. */
   mustCancelReply(): boolean {
-    if (this.#owed > 0) {
-      this.#owed--;
+    if (this.#owed) {
+      this.#owed = false;
       return true;
     }
     return this.#holding;
@@ -42,7 +42,7 @@ export class Hold {
    */
   refusesTool(): boolean {
     if (!this.#holding) return false;
-    this.#owed++;
+    this.#owed = true;
     return true;
   }
 

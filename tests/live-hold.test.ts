@@ -45,6 +45,7 @@ test("a tool call during the hold is refused and the reply after it is cancelled
   hold.turnEnded();
   expect(hold.mustCancelReply()).toBe(true);
   expect(hold.refusesTool()).toBe(true);
+  expect(hold.refusesTool()).toBe(true);
   hold.release();
   expect(hold.mustCancelReply()).toBe(true);
   expect(hold.mustCancelReply()).toBe(false);
