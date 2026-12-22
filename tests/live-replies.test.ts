@@ -45,18 +45,18 @@ const card = (actions: { label: string }[]) => ({
 test("a card with buttons is spoken with the model's summary and says it asks", async () => {
   const summarize = vi.fn(async (_about: string) => "Two names are left for the logo.");
   const update = await summarized(card([{ label: "Use Maple" }]), summarize);
-  expect(update.summary).toBe("Two names are left for the logo. It asks you to choose something.");
+  expect(update.summary).toBe("It asks you to choose something. Two names are left for the logo.");
   expect(summarize.mock.calls[0]?.[0]).toBe(
     'Card title: Pick a name\nCard text: Two names are left & the logo waits.\nIts buttons: "Use Maple"',
   );
   expect(tell(update).text).toContain(
-    'word for word, and nothing else: "Two names are left for the logo. It asks you to choose something."',
+    'word for word, and nothing else: "It asks you to choose something. Two names are left for the logo."',
   );
 });
 
 test("a note says it asks nothing, and a failing model leaves only the title", async () => {
   const note = await summarized(card([]), async () => "All done.");
-  expect(note.summary).toBe("All done. It asks nothing of you.");
+  expect(note.summary).toBe("It asks nothing of you. All done.");
   const broken = await summarized(card([]), async () => {
     throw new Error("down");
   });

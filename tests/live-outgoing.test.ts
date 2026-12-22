@@ -90,7 +90,7 @@ test("after a no, the words said again are what goes", async () => {
 test("a read-back that was cut off sends nothing, even when a yes follows", async () => {
   const { send, outgoing } = call();
   await offered(outgoing);
-  expect(outgoing.readBack("cut", "I'll send: hold the")).toEqual({
+  expect(outgoing.readBack("cut", "I'll send: hold the")).toMatchObject({
     line: "Not sent: the read-back was cut off.",
   });
   await outgoing.heard("Yes.");
@@ -203,4 +203,35 @@ test("a no says nothing aloud, since the person asked for that", async () => {
   await offered(outgoing);
   outgoing.readBack("spoken", readOut);
   expect((await outgoing.heard("No.")).note).toBeUndefined();
+});
+
+// A cut read-back is told to the voice at once, silently, and a yes keeps meeting "nothing was sent"
+// through anything said in between, until a new offer, a send or the offer's own time.
+test("after a cut read-back, 'wait' then 'yes' is still told nothing was sent", async () => {
+  vi.useFakeTimers();
+  const { send, outgoing } = call();
+  await offered(outgoing);
+  const cut = outgoing.readBack("cut", "I'll send: hold the");
+  expect(cut.note).toMatchObject({ aloud: false, text: expect.stringContaining("not sent") });
+  expect(await outgoing.heard("Wait.")).toEqual({});
+  expect(await outgoing.heard("Yes.")).toMatchObject({
+    note: { aloud: true, text: expect.stringContaining("Nothing was sent") },
+  });
+  vi.advanceTimersByTime(OFFER_MS + 1);
+  expect(await outgoing.heard("Yes.")).toEqual({});
+  expect(send).not.toHaveBeenCalled();
+});
+
+test("an offer that expires is told to the voice silently", async () => {
+  vi.useFakeTimers();
+  const told = vi.fn();
+  const outgoing = new Outgoing(
+    async () => {},
+    () => {},
+    told,
+  );
+  await offered(outgoing);
+  outgoing.readBack("spoken", readOut);
+  vi.advanceTimersByTime(OFFER_MS + 1);
+  expect(told).toHaveBeenCalledWith(expect.objectContaining({ aloud: false }));
 });

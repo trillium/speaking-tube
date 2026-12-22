@@ -111,7 +111,7 @@ test("a reply of the first mate is spoken as a short summary, once, and a card s
     actions: [{ label: "Use Maple" }],
   });
   expect(await next()).toMatchObject({
-    text: expect.stringContaining("Names are left. It asks you to choose something."),
+    text: expect.stringContaining("It asks you to choose something. Names are left."),
   });
   expect(live.counts().summaries).toBe(2);
   expect(run).not.toHaveBeenCalled();

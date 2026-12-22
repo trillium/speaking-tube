@@ -89,8 +89,8 @@ test("a call starts with the waiting cards and the window's commands by name", a
 test("the voice is taught with the names this window gives its commands", async () => {
   const { instructions, example } = await (await fetch(`${live.address}/setup`)).json();
   expect(instructions).toContain('"go to the next card" is use_window with "Next card".');
-  // Intent, from the captain: a voice that clearly takes his words back. In a recorded call the voice
-  // said "It's on its way" on a yes that sent nothing.
+  // Intent, from the captain: a voice that clearly takes his words back, so it says nothing of a
+  // send until the app reports one.
   expect(instructions).toContain('say only "One moment."');
   // The window here has no task board, so the voice is not taught a name for it.
   expect(instructions).not.toContain("open the board");

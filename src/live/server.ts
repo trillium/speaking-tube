@@ -72,6 +72,10 @@ export async function serveLive(options: LiveOptions): Promise<Live> {
   const outgoing: Outgoing = new Outgoing(
     (words) => window.converse(words),
     () => setTimeout(() => !outgoing.pending && held.splice(0).forEach(push), RELEASE_HELD_MS),
+    (note) => {
+      const line = `data: ${JSON.stringify(note)}\n\n`;
+      for (const listener of listeners) listener.write(line);
+    },
   );
   const announce = async (news: () => Promise<Update>) => {
     if (!inCall) return;

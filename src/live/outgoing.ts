@@ -50,6 +50,12 @@ const NOTHING_SENT: Heard = {
   },
 };
 
+/** Said to the voice without being said aloud, so a yes that follows is not met with a false "sent". */
+const UNSENT_NOTE: Told = {
+  aloud: false,
+  text: `${NOT_SAID} The message the user was asked about was not sent. If they say yes, nothing is sent: do not say it was.`,
+};
+
 export type Heard = {
   /** Shown on the page as what the window did. */
   line?: string;
@@ -70,16 +76,23 @@ export type Counts = { readBacks: number; sends: number };
 export class Outgoing {
   readonly #send: (words: string) => Promise<unknown>;
   readonly #onClear: () => void;
+  readonly #onExpired: (note: Told) => void;
   #lastHeard = "";
   #pending: Pending | undefined;
   /** The last offer ended without a send, so a yes that follows has nothing to send. */
   #unsent = false;
   #expiry: ReturnType<typeof setTimeout> | undefined;
+  #unsentEnds: ReturnType<typeof setTimeout> | undefined;
   readonly counts: Counts = { readBacks: 0, sends: 0 };
 
-  constructor(send: (words: string) => Promise<unknown>, onClear: () => void = () => {}) {
+  constructor(
+    send: (words: string) => Promise<unknown>,
+    onClear: () => void = () => {},
+    onExpired: (note: Told) => void = () => {},
+  ) {
     this.#send = send;
     this.#onClear = onClear;
+    this.#onExpired = onExpired;
   }
 
   /** Something waits for a yes, so nothing else should be said meanwhile. */
@@ -102,6 +115,7 @@ export class Outgoing {
     }
     const readOut = `I'll send: ${exact}. Send it?`;
     this.#pending = { words: exact, spoken: false };
+    this.#forgetUnsent();
     this.#expire();
     return {
       answer: {
@@ -120,7 +134,7 @@ export class Outgoing {
     if (!pending) return {};
     if (status === "cut") {
       this.#clear(true);
-      return { line: "Not sent: the read-back was cut off." };
+      return { line: "Not sent: the read-back was cut off.", note: UNSENT_NOTE };
     }
     if (verbatim(pending.words, said) === undefined) {
       this.#clear(true);
@@ -140,10 +154,8 @@ export class Outgoing {
   /** What the person said, in full, as it was heard. */
   async heard(text: string): Promise<Heard> {
     const pending = this.#pending;
-    const afterUnsent = this.#unsent;
-    this.#unsent = false;
     this.#lastHeard = text;
-    if (!pending) return afterUnsent && saysYes(text) ? NOTHING_SENT : {};
+    if (!pending) return this.#unsent && saysYes(text) ? NOTHING_SENT : {};
     // Whatever comes next ends the offer. Only a yes after a whole read-back sends it.
     this.#clear();
     if (!pending.spoken || !isYes(text))
@@ -151,6 +163,7 @@ export class Outgoing {
     try {
       await this.#send(pending.words);
       this.counts.sends++;
+      this.#forgetUnsent();
     } catch (error) {
       const why = error instanceof Error ? error.message : "It failed.";
       return {
@@ -173,7 +186,7 @@ export class Outgoing {
   /** A new call starts with nothing offered and nothing heard. */
   reset(): void {
     this.#clear();
-    this.#unsent = false;
+    this.#forgetUnsent();
     this.#lastHeard = "";
   }
 
@@ -181,14 +194,27 @@ export class Outgoing {
   #expire(): void {
     clearTimeout(this.#expiry);
     this.#expiry = setTimeout(() => {
-      if (this.#pending) this.#clear(true);
+      if (!this.#pending) return;
+      this.#clear(true);
+      this.#onExpired(UNSENT_NOTE);
     }, OFFER_MS);
     this.#expiry.unref();
   }
 
+  #forgetUnsent(): void {
+    clearTimeout(this.#unsentEnds);
+    this.#unsent = false;
+  }
+
   #clear(unsent = false): void {
     clearTimeout(this.#expiry);
-    if (unsent) this.#unsent = true;
+    if (unsent) {
+      // A yes keeps meeting "nothing was sent" until a new offer, a send, or the offer's own time.
+      this.#unsent = true;
+      clearTimeout(this.#unsentEnds);
+      this.#unsentEnds = setTimeout(() => (this.#unsent = false), OFFER_MS);
+      this.#unsentEnds.unref();
+    }
     this.#pending = undefined;
     this.#onClear();
   }

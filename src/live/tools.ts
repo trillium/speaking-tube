@@ -74,7 +74,7 @@ export async function summarized(card: WaitingCard, summarize?: Summarize): Prom
     );
     const asks =
       card.actions.length > 0 ? "It asks you to choose something." : "It asks nothing of you.";
-    return { ...update, summary: `${gist} ${asks}` };
+    return { ...update, summary: `${asks} ${gist}` };
   } catch (error) {
     console.error("Could not summarize the card:", error);
     return update;
