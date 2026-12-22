@@ -199,6 +199,7 @@ test("a page from elsewhere cannot use the tools", async () => {
 });
 
 test("a card that arrives during a call reaches the voice, and those already there do not", async () => {
+  await fetch(`${live.address}/setup`);
   const updates = await fetch(`${live.address}/updates`);
   const reader = updates.body?.pipeThrough(new TextDecoderStream()).getReader();
   expect((await reader?.read())?.value).toBe(":\n\n");

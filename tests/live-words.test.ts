@@ -29,6 +29,8 @@ beforeAll(async () => {
   );
   updates = stream?.getReader();
   await updates?.read();
+  // A call starts by reading this.
+  await fetch(`${live.address}/setup`);
 });
 afterAll(async () => {
   await updates?.cancel();
@@ -74,6 +76,15 @@ test("a no, or a read-back that was cut off, sends nothing", async () => {
   }
   expect(converse).not.toHaveBeenCalled();
 });
+
+test("nothing is summarized, or told, once the call has ended", async () => {
+  const before = live.counts().summaries;
+  await post("/hangup", {});
+  rounds = [{ id: "m1", reply: { text: "A reply that nobody is on the call to hear." } }];
+  await new Promise((resolve) => setTimeout(resolve, 3500));
+  expect(live.counts().summaries).toBe(before);
+  await fetch(`${live.address}/setup`);
+}, 10_000);
 
 test("the voice cannot offer words the person did not say", async () => {
   await post("/heard", { text: "Tell the first mate to cancel the party." });

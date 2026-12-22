@@ -28,7 +28,7 @@ export type CallOptions = {
   /** Put into the history before the person says anything. */
   example: CallItem[];
   runTool(name: string, input: unknown): Promise<Done>;
-  /** A turn of the person's began, and later its words came. */
+  /** A turn of the person's ended (`onTurn`), and its words were written down some time later. */
   onTurn(): void;
   onHeard(text: string): void;
   /** How the read-back of words to send went: said whole, or cut off. `said` is its words. */
@@ -165,7 +165,7 @@ export class LiveCall implements Call {
     /** The reply whose words came last, and one the person talked over. */
     let reply: string | undefined;
     let cut: string | undefined;
-    /** The reply that reads back words to send: it must be said whole, as written, with nobody talking over it. */
+    /** The reply that reads back words to send: it must be said whole, holding the words, with nobody talking over it. */
     let readBack:
       | { item?: string; generated: boolean; timer?: ReturnType<typeof setTimeout> }
       | undefined;

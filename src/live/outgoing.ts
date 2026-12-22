@@ -35,6 +35,21 @@ export function verbatim(words: string, heard: string): string | undefined {
   return undefined;
 }
 
+/** How long an offer waits for its yes. */
+export const OFFER_MS = 60_000;
+
+/** A yes, with or without more, that came to nothing: the person must be told, since they said yes. */
+const YES_FIRST =
+  /^(?:(?:um+|uh+|well|so)[\s,]+)*(?:yes|yeah|yep|yup|sure|ok|okay|correct|right|send|go ahead|do it|sounds good)\b/i;
+const saysYes = (heard: string): boolean => YES_FIRST.test(heard.trim());
+const NOTHING_SENT: Heard = {
+  line: "Not sent.",
+  note: {
+    aloud: true,
+    text: `${NOT_SAID} Nothing was sent. Tell the user in one short sentence, and ask them to say it again.`,
+  },
+};
+
 export type Heard = {
   /** Shown on the page as what the window did. */
   line?: string;
@@ -42,14 +57,14 @@ export type Heard = {
   note?: Told;
 };
 
-type Pending = { words: string; readOut: string; spoken: boolean };
+type Pending = { words: string; spoken: boolean };
 
 export type Counts = { readBacks: number; sends: number };
 
 /**
  * A message to the first mate, from the person's words to Infinitary. Everything that decides
  * whether it goes is here and not in the model: the words are cut from what was heard, the read-back
- * must have been said whole and as written, and only the very next thing the person says, if it is a
+ * must have been said whole and hold the words, and only the very next thing the person says, if it is a
  * yes, sends it.
  */
 export class Outgoing {
@@ -57,6 +72,9 @@ export class Outgoing {
   readonly #onClear: () => void;
   #lastHeard = "";
   #pending: Pending | undefined;
+  /** The last offer ended without a send, so a yes that follows has nothing to send. */
+  #unsent = false;
+  #expiry: ReturnType<typeof setTimeout> | undefined;
   readonly counts: Counts = { readBacks: 0, sends: 0 };
 
   constructor(send: (words: string) => Promise<unknown>, onClear: () => void = () => {}) {
@@ -83,7 +101,8 @@ export class Outgoing {
       };
     }
     const readOut = `I'll send: ${exact}. Send it?`;
-    this.#pending = { words: exact, readOut, spoken: false };
+    this.#pending = { words: exact, spoken: false };
+    this.#expire();
     return {
       answer: {
         say: readOut,
@@ -100,11 +119,11 @@ export class Outgoing {
     const pending = this.#pending;
     if (!pending) return {};
     if (status === "cut") {
-      this.#clear();
+      this.#clear(true);
       return { line: "Not sent: the read-back was cut off." };
     }
     if (verbatim(pending.words, said) === undefined) {
-      this.#clear();
+      this.#clear(true);
       return {
         line: "Not sent: the read-back did not repeat your words.",
         note: {
@@ -121,14 +140,14 @@ export class Outgoing {
   /** What the person said, in full, as it was heard. */
   async heard(text: string): Promise<Heard> {
     const pending = this.#pending;
-    if (!pending) {
-      this.#lastHeard = text;
-      return {};
-    }
+    const afterUnsent = this.#unsent;
+    this.#unsent = false;
+    this.#lastHeard = text;
+    if (!pending) return afterUnsent && saysYes(text) ? NOTHING_SENT : {};
     // Whatever comes next ends the offer. Only a yes after a whole read-back sends it.
     this.#clear();
-    this.#lastHeard = text;
-    if (!pending.spoken || !isYes(text)) return { line: "Not sent." };
+    if (!pending.spoken || !isYes(text))
+      return saysYes(text) ? NOTHING_SENT : { line: "Not sent." };
     try {
       await this.#send(pending.words);
       this.counts.sends++;
@@ -151,7 +170,25 @@ export class Outgoing {
     };
   }
 
-  #clear(): void {
+  /** A new call starts with nothing offered and nothing heard. */
+  reset(): void {
+    this.#clear();
+    this.#unsent = false;
+    this.#lastHeard = "";
+  }
+
+  /** An offer nobody answers ends by itself, so a yes much later sends nothing. */
+  #expire(): void {
+    clearTimeout(this.#expiry);
+    this.#expiry = setTimeout(() => {
+      if (this.#pending) this.#clear();
+    }, OFFER_MS);
+    this.#expiry.unref();
+  }
+
+  #clear(unsent = false): void {
+    clearTimeout(this.#expiry);
+    if (unsent) this.#unsent = true;
     this.#pending = undefined;
     this.#onClear();
   }

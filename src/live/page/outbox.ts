@@ -16,6 +16,12 @@ export class Outbox {
     this.#post = post;
   }
 
+  /** A new call: turns of an earlier one that were never written down no longer count. */
+  reset(): void {
+    this.#turns = 0;
+    this.#written = 0;
+  }
+
   /** The person finished a turn; its words follow. */
   turn(): void {
     this.#turns++;

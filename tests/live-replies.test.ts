@@ -6,19 +6,19 @@ import { tell } from "../src/live/updates.ts";
 
 // Intent, from the captain: the call speaks a short summary, made by the local model, of the first
 // mate's replies and new cards, and says whether a card asks something.
-const reply = (id: string, text: string) => ({ id, text, problem: false });
+const reply = (id: string, text: string) => ({ id, text });
 
-test("a reply is spoken once, after its words held still for two looks, and old ones never", () => {
+test("a reply is spoken once when first seen, old ones never, and a replaced line is a new reply", () => {
   const replies = new NewReplies();
   expect(replies.look([reply("r1", "Old answer.")])).toEqual([]);
-  expect(replies.look([reply("r2", "Holding the"), reply("r1", "Old answer.")])).toEqual([]);
-  expect(replies.look([reply("r2", "Holding the release."), reply("r1", "Old answer.")])).toEqual(
-    [],
-  );
+  expect(replies.look([reply("r2", "Kept your message."), reply("r1", "Old answer.")])).toEqual([
+    reply("r2", "Kept your message."),
+  ]);
+  expect(replies.look([reply("r2", "Kept your message."), reply("r1", "Old answer.")])).toEqual([]);
+  // The seat was paused: the round's receipt is later replaced by the real reply.
   expect(replies.look([reply("r2", "Holding the release."), reply("r1", "Old answer.")])).toEqual([
     reply("r2", "Holding the release."),
   ]);
-  expect(replies.look([reply("r2", "Holding the release.")])).toEqual([]);
 });
 
 test("replies are read from the conversation's newest rounds, skipping rounds without a reply", async () => {
@@ -31,7 +31,7 @@ test("replies are read from the conversation's newest rounds, skipping rounds wi
     more: false,
   }));
   const found = await recentReplies({ invoke } as never);
-  expect(found).toEqual([{ id: "b", text: "Holding it.", problem: false }]);
+  expect(found).toEqual([{ id: "b", text: "Holding it." }]);
   expect(invoke).toHaveBeenCalledWith("inf:conversation:thread", { limit: 5 });
 });
 

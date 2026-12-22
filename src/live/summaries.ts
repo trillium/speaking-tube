@@ -22,7 +22,6 @@ export function ollamaSummary(options: { api?: string; model?: string } = {}): S
         model,
         stream: false,
         think: false,
-        keep_alive: "30m",
         options: { temperature: 0.2, num_predict: 120 },
         messages: [
           { role: "system", content: SYSTEM },

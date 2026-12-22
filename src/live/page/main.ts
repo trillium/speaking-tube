@@ -30,6 +30,7 @@ function showLines(lines: Line[]): void {
 
 /** Read for each call, since an update of Infinitary can change its commands. */
 async function readSetup(): Promise<Setup> {
+  outbox.reset();
   const answer = await fetch("/setup");
   if (!answer.ok) throw new Error("Infinitary did not answer.");
   return answer.json();
@@ -85,6 +86,7 @@ let wanted = false;
 async function hangUp(why: string): Promise<void> {
   wanted = false;
   await session.stop();
+  await postJson("/hangup", {}).catch(console.error);
   show(why, false);
 }
 
@@ -99,6 +101,11 @@ button.addEventListener("click", async () => {
     show(error instanceof Error ? error.message : "The call did not start", false);
   }
 });
+
+// A closed tab hangs up too, so the server stops summarizing for nobody.
+addEventListener("pagehide", () =>
+  navigator.sendBeacon("/hangup", new Blob(["{}"], { type: "application/json" })),
+);
 
 new EventSource("/updates").addEventListener("message", ({ data }) =>
   session.call?.tell(JSON.parse(data) as Told),

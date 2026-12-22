@@ -9,7 +9,7 @@ import { fileURLToPath } from "node:url";
 import { z } from "zod";
 import { type CallItem, exampleFor, instructionsFor } from "./instructions.ts";
 import { type Counts, Outgoing } from "./outgoing.ts";
-import { NewReplies, recentReplies } from "./replies.ts";
+import { NewReplies, type Reply, recentReplies } from "./replies.ts";
 import type { Summarize } from "./summaries.ts";
 import {
   type Done,
@@ -24,6 +24,8 @@ import {
 import { type Speaks, tell, type Update } from "./updates.ts";
 
 const CARDS_EVERY_MS = 3000;
+/** After an offer ends, so that what it leaves to say is said before the updates it held back. */
+const RELEASE_HELD_MS = 1000;
 const heardSchema = z.object({ text: z.string() });
 const readBackSchema = z.object({ status: z.enum(["spoken", "cut"]), said: z.string() });
 const here = import.meta.dirname;
@@ -57,6 +59,8 @@ export async function serveLive(options: LiveOptions): Promise<Live> {
   const { window, speech, port = 0, speaks, summarize } = options;
   const listeners = new Set<ServerResponse>();
   let summaries = 0;
+  /** Nobody is told of cards and replies, nor are they summarized, unless a call is open. */
+  let inCall = false;
   /** What arrived while a message waits for its yes: the voice would come between the two. */
   const held: Update[] = [];
 
@@ -67,11 +71,10 @@ export async function serveLive(options: LiveOptions): Promise<Live> {
   const update = (news: Update) => (outgoing.pending ? held.push(news) : push(news));
   const outgoing: Outgoing = new Outgoing(
     (words) => window.converse(words),
-    () => {
-      for (const news of held.splice(0)) push(news);
-    },
+    () => setTimeout(() => !outgoing.pending && held.splice(0).forEach(push), RELEASE_HELD_MS),
   );
   const announce = async (news: () => Promise<Update>) => {
+    if (!inCall) return;
     const made = await news();
     if (made.summary) summaries++;
     update(made);
@@ -101,6 +104,12 @@ export async function serveLive(options: LiveOptions): Promise<Live> {
           JSON.stringify(await runTool(window, outgoing, name, input)),
         );
       }
+      if (pathname === "/hangup" && type === "application/json") {
+        inCall = false;
+        outgoing.reset();
+        held.length = 0;
+        return send(200, "application/json", "{}");
+      }
       if (pathname === "/heard" && type === "application/json") {
         const { text } = heardSchema.parse(JSON.parse(await text_(request)));
         return send(200, "application/json", JSON.stringify(await outgoing.heard(text)));
@@ -114,6 +123,9 @@ export async function serveLive(options: LiveOptions): Promise<Live> {
     if (pathname === "/")
       return send(200, "text/html", await readFile(join(here, "page/index.html")));
     if (pathname === "/setup") {
+      // A call reads this as it starts. Nothing from an earlier one carries over.
+      inCall = true;
+      outgoing.reset();
       const [cards, commands] = await Promise.all([waitingCards(window), window.commands()]);
       const setup: Setup = {
         instructions: instructionsFor(cards, commands),
@@ -226,10 +238,7 @@ function watchCards(window: Window, onNew: (card: WaitingCard) => void): () => v
 }
 
 /** Reports each reply of the first mate that comes after the first look. */
-function watchReplies(
-  window: Window,
-  onReply: (reply: { id: string; text: string; problem: boolean }) => void,
-): () => void {
+function watchReplies(window: Window, onReply: (reply: Reply) => void): () => void {
   const replies = new NewReplies();
   let timer: ReturnType<typeof setTimeout>;
   let stopped = false;

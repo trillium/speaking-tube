@@ -5,13 +5,13 @@ const threadSchema = z.object({
   rounds: z.array(
     z.object({
       id: z.string(),
-      reply: z.object({ text: z.string(), problem: z.boolean().optional() }).nullish(),
+      reply: z.object({ text: z.string() }).nullish(),
     }),
   ),
 });
 
 /** A reply of the first mate to something the person said. */
-export type Reply = { id: string; text: string; problem: boolean };
+export type Reply = { id: string; text: string };
 
 const ROUNDS_READ = 5;
 
@@ -20,30 +20,24 @@ export async function recentReplies(window: Window): Promise<Reply[]> {
     await window.invoke("inf:conversation:thread", { limit: ROUNDS_READ }),
   );
   return thread.rounds.flatMap(({ id, reply }) =>
-    reply?.text.trim() ? [{ id, text: reply.text.trim(), problem: reply.problem === true }] : [],
+    reply?.text.trim() ? [{ id, text: reply.text.trim() }] : [],
   );
 }
 
 /**
- * Finds the replies that are new and whole. The first look only learns what is already there. A
- * reply is spoken once its words held still for two looks, since the first mate writes it as it goes.
+ * Finds the replies that are new. The first look only learns what is already there. A reply is told
+ * by its id and words together: Infinitary writes a round's line once, at the end of its turn, and a
+ * receipt or failure line for a message can later be replaced by the real reply.
  */
 export class NewReplies {
-  #seen = new Map<string, string>();
   #told = new Set<string>();
   #first = true;
 
   look(replies: readonly Reply[]): Reply[] {
-    const fresh: Reply[] = [];
-    for (const reply of replies) {
-      if (this.#first) this.#told.add(reply.id);
-      else if (!this.#told.has(reply.id) && this.#seen.get(reply.id) === reply.text) {
-        this.#told.add(reply.id);
-        fresh.push(reply);
-      }
-    }
-    this.#seen = new Map(replies.map(({ id, text }) => [id, text]));
+    const fresh = replies.filter(({ id, text }) => !this.#told.has(`${id}\n${text}`));
+    for (const { id, text } of replies) this.#told.add(`${id}\n${text}`);
+    const found = this.#first ? [] : fresh;
     this.#first = false;
-    return fresh;
+    return found;
   }
 }

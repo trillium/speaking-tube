@@ -1,5 +1,5 @@
-import { expect, test, vi } from "vitest";
-import { isYes, Outgoing, verbatim } from "../src/live/outgoing.ts";
+import { afterEach, expect, test, vi } from "vitest";
+import { isYes, OFFER_MS, Outgoing, verbatim } from "../src/live/outgoing.ts";
 
 // Intent, from the captain: his exact transcribed words go to the first mate after a spoken yes,
 // never paraphrased, summarized or added to; "no" or a cut-off read-back sends nothing.
@@ -154,4 +154,52 @@ test("the owner is told when an offer ends, so held updates can go", async () =>
   expect(outgoing.pending).toBe(true);
   outgoing.readBack("cut", "");
   expect(cleared).toHaveBeenCalled();
+});
+
+afterEach(() => vi.useRealTimers());
+
+// The captain hangs up on an offer; a yes minutes later, or in the next call, must not send it.
+test("an offer nobody answers ends by itself, and one never carries into the next call", async () => {
+  vi.useFakeTimers();
+  const { send, outgoing } = call();
+  await offered(outgoing);
+  outgoing.readBack("spoken", readOut);
+  vi.advanceTimersByTime(OFFER_MS + 1);
+  expect(outgoing.pending).toBe(false);
+  await outgoing.heard("Yes.");
+  expect(send).not.toHaveBeenCalled();
+
+  await offered(outgoing);
+  outgoing.readBack("spoken", readOut);
+  outgoing.reset();
+  await outgoing.heard("Okay");
+  expect(send).not.toHaveBeenCalled();
+  // And what was heard before the call is not words to offer in it.
+  expect(outgoing.propose(words).answer).toHaveProperty("error");
+});
+
+// The captain said yes and must hear that nothing went, not silence.
+test.each([
+  ["a yes after a cut-off read-back", "Yes."],
+  ["a yes with a filler", "Um, yes."],
+  ["a yes that adds words", "Sounds good, make it Tuesday."],
+])("%s that sends nothing is said aloud", async (_name, answer) => {
+  const { send, outgoing } = call();
+  await offered(outgoing);
+  const cut = answer === "Yes.";
+  if (cut) outgoing.readBack("cut", "I'll send: hold");
+  else outgoing.readBack("spoken", readOut);
+  const result = await outgoing.heard(answer);
+  expect(send).not.toHaveBeenCalled();
+  expect(result.note).toMatchObject({
+    aloud: true,
+    text: expect.stringContaining("Nothing was sent"),
+  });
+});
+
+test("a no says nothing aloud, since the person asked for that", async () => {
+  const { outgoing } = call();
+  await offered(outgoing);
+  outgoing.readBack("spoken", readOut);
+  expect((await outgoing.heard("No.")).note).toBeUndefined();
 });
