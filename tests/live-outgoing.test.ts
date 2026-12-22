@@ -270,8 +270,21 @@ test("the silent note names the words of the offer that ended", async () => {
   expect(outgoing.readBack("cut", "I'll send").note?.text).toContain(`"${words}" was not sent`);
 });
 
-test("every not-sent note says it is one, so the page can drop it for a newer offer", async () => {
-  const { outgoing } = call();
+test("every not-sent note, from a cut, an answer and an expiry, says it is one", async () => {
+  vi.useFakeTimers();
+  const expired = vi.fn();
+  const outgoing = new Outgoing(
+    async () => {},
+    () => {},
+    expired,
+  );
   await offered(outgoing);
   expect(outgoing.readBack("cut", "I'll send").note?.unsent).toBe(true);
+  await offered(outgoing);
+  outgoing.readBack("spoken", readOut);
+  expect((await outgoing.heard("Hold on.")).note?.unsent).toBe(true);
+  await offered(outgoing);
+  outgoing.readBack("spoken", readOut);
+  vi.advanceTimersByTime(OFFER_MS + 1);
+  expect(expired).toHaveBeenCalledWith(expect.objectContaining({ unsent: true }));
 });

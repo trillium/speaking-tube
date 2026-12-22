@@ -58,8 +58,9 @@ const outbox = new Outbox(async (text) => applyHeard(await postJson("/heard", { 
 async function runTool(name: string, input: unknown): Promise<Done> {
   // The words a message is cut from must have reached the server first.
   if (name === "message_first_mate") {
-    offers.started();
     await outbox.settled();
+    // After the wait, so a note from the words just before this offer is queued first.
+    offers.started();
   }
   const answer = await fetch("/tool", {
     method: "POST",
