@@ -237,10 +237,10 @@ export class LiveCall implements Call {
   }
 
   /** Passes on an update once nobody is talking. Aloud, the voice brings it up by itself. */
-  tell({ aloud, text }: Told): void {
-    this.#quiet.whenQuiet(() =>
-      this.#session.transport.sendMessage(text, {}, { triggerResponse: aloud }),
-    );
+  tell({ aloud, text }: Told, skip: () => boolean = () => false): void {
+    this.#quiet.whenQuiet(() => {
+      if (!skip()) this.#session.transport.sendMessage(text, {}, { triggerResponse: aloud });
+    });
   }
 
   end(): void {

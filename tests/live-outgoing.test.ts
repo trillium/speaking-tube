@@ -269,3 +269,9 @@ test("the silent note names the words of the offer that ended", async () => {
   expect(cut.answer).toHaveProperty("say");
   expect(outgoing.readBack("cut", "I'll send").note?.text).toContain(`"${words}" was not sent`);
 });
+
+test("every not-sent note says it is one, so the page can drop it for a newer offer", async () => {
+  const { outgoing } = call();
+  await offered(outgoing);
+  expect(outgoing.readBack("cut", "I'll send").note?.unsent).toBe(true);
+});

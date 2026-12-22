@@ -54,6 +54,7 @@ const NOTHING_SENT: Heard = {
 /** Said to the voice without being said aloud, so a yes that follows is not met with a false "sent". */
 const unsentNote = (words: string): Told => ({
   aloud: false,
+  unsent: true,
   text: `${NOT_SAID} The message "${words}" was not sent, and a yes to it sends nothing: do not say it was. Say nothing of it unless the user asks.`,
 });
 

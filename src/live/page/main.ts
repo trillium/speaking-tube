@@ -2,6 +2,7 @@ import type { Setup } from "../server.ts";
 import type { Done } from "../tools.ts";
 import type { Told } from "../updates.ts";
 import { LiveCall } from "./call.ts";
+import { Offers } from "./offers.ts";
 import { Outbox } from "./outbox.ts";
 import { LiveSession } from "./session.ts";
 import type { Line } from "./transcript.ts";
@@ -47,14 +48,19 @@ const postJson = (path: string, body: unknown) =>
 async function applyHeard(answer: Response): Promise<void> {
   const { line, note } = (await answer.json()) as { line?: string; note?: Told };
   if (line) session.call?.note(line);
-  if (note) session.call?.tell(note);
+  if (note) session.call?.tell(note, note.unsent ? offers.replacedSince() : undefined);
 }
+
+const offers = new Offers();
 
 const outbox = new Outbox(async (text) => applyHeard(await postJson("/heard", { text })));
 
 async function runTool(name: string, input: unknown): Promise<Done> {
   // The words a message is cut from must have reached the server first.
-  if (name === "message_first_mate") await outbox.settled();
+  if (name === "message_first_mate") {
+    offers.started();
+    await outbox.settled();
+  }
   const answer = await fetch("/tool", {
     method: "POST",
     headers: { "content-type": "application/json" },
@@ -109,6 +115,7 @@ addEventListener("pagehide", () =>
   navigator.sendBeacon("/hangup", new Blob(["{}"], { type: "application/json" })),
 );
 
-new EventSource("/updates").addEventListener("message", ({ data }) =>
-  session.call?.tell(JSON.parse(data) as Told),
-);
+new EventSource("/updates").addEventListener("message", ({ data }) => {
+  const told = JSON.parse(data) as Told;
+  session.call?.tell(told, told.unsent ? offers.replacedSince() : undefined);
+});

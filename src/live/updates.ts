@@ -23,6 +23,8 @@ export type Told = {
   /** Aloud: the voice says it now. Otherwise it only knows it, and can answer when asked. */
   aloud: boolean;
   text: string;
+  /** Says an offer to send was not sent; it means nothing once a newer offer has started. */
+  unsent?: true;
 };
 
 /** The speech server has no message of the app's own, so one in the person's name is marked. */
