@@ -52,10 +52,10 @@ const NOTHING_SENT: Heard = {
 };
 
 /** Said to the voice without being said aloud, so a yes that follows is not met with a false "sent". */
-const UNSENT_NOTE: Told = {
+const unsentNote = (words: string): Told => ({
   aloud: false,
-  text: `${NOT_SAID} The message the user was asked about was not sent. If they say yes, nothing is sent: do not say it was.`,
-};
+  text: `${NOT_SAID} The message "${words}" was not sent, and a yes to it sends nothing: do not say it was. Say nothing of it unless the user asks.`,
+});
 
 export type Heard = {
   /** Shown on the page as what the window did. */
@@ -135,7 +135,7 @@ export class Outgoing {
     if (!pending) return {};
     if (status === "cut") {
       this.#clear(true);
-      return { line: "Not sent: the read-back was cut off.", note: UNSENT_NOTE };
+      return { line: "Not sent: the read-back was cut off.", note: unsentNote(pending.words) };
     }
     if (verbatim(pending.words, said) === undefined) {
       this.#clear(true);
@@ -165,7 +165,7 @@ export class Outgoing {
       // A no needs no correction; anything else leaves the voice unsure whether the offer still stands.
       return NO.test(text.trim())
         ? { line: "Not sent." }
-        : { line: "Not sent.", note: UNSENT_NOTE };
+        : { line: "Not sent.", note: unsentNote(pending.words) };
     }
     try {
       await this.#send(pending.words);
@@ -201,9 +201,10 @@ export class Outgoing {
   #expire(): void {
     clearTimeout(this.#expiry);
     this.#expiry = setTimeout(() => {
-      if (!this.#pending) return;
+      const pending = this.#pending;
+      if (!pending) return;
       this.#clear(true);
-      this.#onExpired(UNSENT_NOTE);
+      this.#onExpired(unsentNote(pending.words));
     }, OFFER_MS);
     this.#expiry.unref();
   }

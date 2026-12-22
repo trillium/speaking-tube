@@ -254,3 +254,18 @@ test("a plain no needs no note", async () => {
   outgoing.readBack("spoken", readOut);
   expect(await outgoing.heard("No.")).toEqual({ line: "Not sent." });
 });
+
+// A note held until the call is quiet can land after a new read-back, so it must name its own words.
+test("the silent note names the words of the offer that ended", async () => {
+  const { outgoing } = call();
+  await offered(outgoing);
+  outgoing.readBack("spoken", readOut);
+  const note = (await outgoing.heard("Actually, tell the first mate to wait until Tuesday.")).note;
+  expect(note).toMatchObject({
+    aloud: false,
+    text: expect.stringContaining(`"${words}" was not sent`),
+  });
+  const cut = await offered(outgoing);
+  expect(cut.answer).toHaveProperty("say");
+  expect(outgoing.readBack("cut", "I'll send").note?.text).toContain(`"${words}" was not sent`);
+});
