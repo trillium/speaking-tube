@@ -86,7 +86,7 @@ export class LiveCall implements Call {
   readonly #session: RealtimeSession;
   readonly #microphone: MediaStream;
   readonly #quiet = new Quiet();
-  readonly #hold = new Hold();
+  readonly #hold: Hold;
   #holdTimer: ReturnType<typeof setTimeout> | undefined;
   readonly #transcript: Transcript;
   readonly #onLines: (lines: Line[]) => void;
@@ -98,7 +98,9 @@ export class LiveCall implements Call {
     microphone: MediaStream,
     transcript: Transcript,
     onLines: (lines: Line[]) => void,
+    hold: Hold,
   ) {
+    this.#hold = hold;
     this.#session = session;
     this.#microphone = microphone;
     this.#transcript = transcript;
@@ -108,6 +110,7 @@ export class LiveCall implements Call {
   static async open(options: CallOptions, signal: AbortSignal): Promise<LiveCall> {
     const microphone = await openMicrophone();
     const transcript = new Transcript();
+    const hold = new Hold();
     const agent = new RealtimeAgent({
       name: "Infinitary",
       instructions: options.instructions,
@@ -118,6 +121,8 @@ export class LiveCall implements Call {
           parameters: parameters as never,
           strict: false,
           async execute(input) {
+            if (hold.refusesTool())
+              return JSON.stringify({ ignored: "The app answers this turn." });
             const { answer, shown } = await options.runTool(name, input);
             if (shown) {
               transcript.note(shown);
@@ -145,7 +150,7 @@ export class LiveCall implements Call {
       },
       tracingDisabled: true,
     });
-    const call = new LiveCall(session, microphone, transcript, options.onLines);
+    const call = new LiveCall(session, microphone, transcript, options.onLines, hold);
     call.#listen(options, transcript);
     const giveUp = () => call.end();
     signal.addEventListener("abort", giveUp, { once: true });
@@ -172,6 +177,8 @@ export class LiveCall implements Call {
     /** The reply whose words came last, and one the person talked over. */
     let reply: string | undefined;
     let cut: string | undefined;
+    /** A reply the hold cancelled: its first words may already be on the page. */
+    let cancelled = false;
     /** The reply that reads back words to send: it must be said whole, holding the words, with nobody talking over it. */
     let readBack:
       | { item?: string; generated: boolean; timer?: ReturnType<typeof setTimeout> }
@@ -235,10 +242,17 @@ export class LiveCall implements Call {
       }
       if (type === "response.created") {
         quiet.set("reply", true);
-        if (this.#hold.mustCancelReply()) session.transport.sendEvent({ type: "response.cancel" });
+        if (this.#hold.mustCancelReply()) {
+          cancelled = true;
+          session.transport.sendEvent({ type: "response.cancel" });
+        }
       }
       if (type === "response.done") {
         quiet.set("reply", false);
+        if (cancelled && reply) {
+          session.transport.sendEvent({ type: "conversation.item.retrieve", item_id: reply });
+        }
+        cancelled = false;
         if (readBack?.item !== undefined) {
           readBack.generated = true;
           settleReadBack();
@@ -255,6 +269,11 @@ export class LiveCall implements Call {
     clearTimeout(this.#holdTimer);
     if (!this.#hold.release() || told) return;
     this.#quiet.whenQuiet(() => this.#session.transport.sendEvent({ type: "response.create" }));
+  }
+
+  /** An offer ended without an answer, so the next turn is not the answer to one. */
+  offerEnded(): void {
+    this.#hold.offerEnded();
   }
 
   /** Puts a line on the page about what the window did. */

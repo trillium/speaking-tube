@@ -7,6 +7,8 @@
 export class Hold {
   #armed = false;
   #holding = false;
+  /** Replies the voice will start after a tool call the hold refused to run. */
+  #owed = 0;
 
   /** A read-back was said whole: the person's next turn is the answer to it. */
   readBackSpoken(): void {
@@ -27,7 +29,21 @@ export class Hold {
 
   /** The speech server began a reply of its own: true when it must be cancelled. */
   mustCancelReply(): boolean {
+    if (this.#owed > 0) {
+      this.#owed--;
+      return true;
+    }
     return this.#holding;
+  }
+
+  /**
+   * The voice calls a tool. During the hold that can only be the reply being cancelled, which the
+   * speech server still delivers: it is refused, and the reply that follows it is cancelled too.
+   */
+  refusesTool(): boolean {
+    if (!this.#holding) return false;
+    this.#owed++;
+    return true;
   }
 
   /** The app decided (or took too long). True when the voice has not been given words to say. */

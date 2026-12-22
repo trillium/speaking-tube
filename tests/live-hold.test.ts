@@ -36,3 +36,22 @@ test("an offer that ended before the person answered holds nothing", () => {
   hold.turnEnded();
   expect(hold.mustCancelReply()).toBe(false);
 });
+
+// Intent, from the review of the hold: a tool call in the reply the hold cancels must not run, and
+// the reply that follows it must not be spoken before the app's words.
+test("a tool call during the hold is refused and the reply after it is cancelled", () => {
+  const hold = new Hold();
+  hold.readBackSpoken();
+  hold.turnEnded();
+  expect(hold.mustCancelReply()).toBe(true);
+  expect(hold.refusesTool()).toBe(true);
+  hold.release();
+  expect(hold.mustCancelReply()).toBe(true);
+  expect(hold.mustCancelReply()).toBe(false);
+});
+
+test("a tool call with nothing held runs", () => {
+  const hold = new Hold();
+  expect(hold.refusesTool()).toBe(false);
+  expect(hold.mustCancelReply()).toBe(false);
+});

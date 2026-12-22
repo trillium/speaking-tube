@@ -48,8 +48,10 @@ const postJson = (path: string, body: unknown) =>
 async function applyHeard(answer: Response): Promise<void> {
   const { line, note } = (await answer.json()) as { line?: string; note?: Told };
   if (line) session.call?.note(line);
-  if (note) session.call?.tell(note, note.unsent ? offers.replacedSince() : undefined);
+  if (line || note) session.call?.offerEnded();
+  // First, so the voice answers the person before it is told of a note about the offer.
   session.call?.release(note?.aloud === true);
+  if (note) session.call?.tell(note, note.unsent ? offers.replacedSince() : undefined);
 }
 
 const offers = new Offers();
@@ -119,5 +121,6 @@ addEventListener("pagehide", () =>
 
 new EventSource("/updates").addEventListener("message", ({ data }) => {
   const told = JSON.parse(data) as Told;
+  if (told.unsent) session.call?.offerEnded();
   session.call?.tell(told, told.unsent ? offers.replacedSince() : undefined);
 });
