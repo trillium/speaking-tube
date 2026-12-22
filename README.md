@@ -99,7 +99,8 @@ to the first mate through Infinitary's local door (`inf:converse`), with your wo
 speech server wrote them down: the voice picks which of your words to send and cannot change one, and
 the app refuses words you did not say. Anything but a plain yes after the read-back sends nothing: no,
 "change it", another request, or a yes before the read-back ended. Talking over the read-back cancels
-it too, so say it again. When the first mate replies, or a new card arrives, the voice says a short
+it too, so say it again. Say the whole message in one breath: only the last thing you said before
+the read-back counts, so a pause in the middle sends, or refuses, only its last part. When the first mate replies, or a new card arrives, the voice says a short
 summary and whether the card asks you to choose. The summary is written by the model already running
 in Ollama on your computer (`SUMMARY_MODEL` and `SUMMARY_API` name another local one), never a cloud
 model. The call still never presses a card's buttons.
