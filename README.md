@@ -41,7 +41,6 @@ Not built yet:
   from the open window needs a source of its own.
 - **Pressing a card's buttons.** Infinitary runs commands that move or show something when asked from
   outside, and refuses ones that answer a card. Those need its `inf:cards:act` channel.
-- **Speech to text**, and a question back when the words are unclear.
 
 ## Get started
 
@@ -55,6 +54,45 @@ pnpm eval        # scores it on the held-out example rows
 pnpm train       # fine-tunes it, about 2.5 minutes for the example rows
 pnpm eval        # now scores both
 ```
+
+### Talk to it
+
+`pnpm live` serves a page for a live call: you talk, it answers aloud, and you can talk over it. It
+moves around the window in your own words, reads out which cards wait, and speaks up when a new one
+arrives. It never presses a card's buttons, so only you answer a card, in the window. Everything runs
+on your own computer. Set it up once. The model that thinks runs in
+[Ollama](https://ollama.com) and takes 36 GB of disk and 22 GB of memory. The models that hear and
+speak take about 5 GB more of each, and the first start downloads them:
+
+```sh
+uv tool install --python 3.12 --with "cryptography<51" \
+  "speech-to-speech[webrtc] @ git+https://github.com/huggingface/speech-to-speech@8e6fb8fe92672a1f7c6ea99d24733280990fc844"
+ollama pull qwen4:35b-a3b-q4_K_M
+```
+
+Then start the speech server, and the page in a second terminal:
+
+```sh
+SPEECH_TO_SPEECH_ICE_SERVERS="[]" speech-to-speech serve --stream_batch_sentences 1 \
+  --llm_backend chat-completions --model_name qwen4:35b-a3b-q4_K_M \
+  --responses_api_base_url http://127.0.0.1:11434/v1 --responses_api_api_key none \
+  --responses_api_reasoning_effort none
+pnpm live   # then open the address it prints
+```
+
+[speech-to-speech](https://github.com/huggingface/speech-to-speech) hears when you start and stop
+talking, writes down your words, asks the model for a reply and says it.
+
+- Release 1.1.0 forgets a reply you cut off and then answers the old question again. The commit above
+  does not.
+- `cryptography` 51 stops its calls from connecting.
+- The `ICE_SERVERS` setting keeps a call on your own network, so it starts at once.
+- Without the model flags it thinks with a 4B model of its own, which needs no Ollama. In spoken
+  calls that one wrote commands the server could not read, so they ran late or not at all.
+- The first call after a start answers slowly, while the models warm up.
+
+`SPEECH_SERVER` names a speech server at another address, and `PORT` another port for the page. A
+phone's browser allows the microphone only on an HTTPS address, which this page does not have.
 
 ### Record rows
 
@@ -91,7 +129,8 @@ a yardstick for testing and nothing outside `eval/` uses it.
 | `data/` | Example rows, and your recorded runs, which git ignores |
 | `models/` | Downloaded and fine-tuned weights, which git ignores |
 | `src/` | The question Laya is asked, the rows, and the client for Infinitary's channels |
-| `scripts/` | `setup`, `record` and `train` |
+| `src/live/` | The live call: its page, its small server, the voice's rules and tools |
+| `scripts/` | `setup`, `record`, `train` and `live` |
 | `training/` | The Python that fine-tunes on Metal and exports to ONNX |
 | `eval/` | The comparison |
 
@@ -117,3 +156,5 @@ a yardstick for testing and nothing outside `eval/` uses it.
 
 MIT. Laya's weights are Apache-2.0 and are downloaded, not included.
 `training/export_onnx.py` is adapted from [receptron/laya](https://github.com/receptron/laya) (MIT).
+Parts of `src/live/` are adapted from [Happier](https://github.com/happier-dev/happier) (MIT). Each
+file names its source, and its notice is in [src/live/LICENSE-happier](src/live/LICENSE-happier).
