@@ -16,6 +16,7 @@ import type { CallItem } from "../instructions.ts";
 import type { Done, ToolCard } from "../tools.ts";
 import type { Told } from "../updates.ts";
 import { Quiet } from "./quiet.ts";
+import { endOfReadBack } from "./readback.ts";
 import type { Call } from "./session.ts";
 import { type Line, Transcript } from "./transcript.ts";
 
@@ -207,7 +208,7 @@ export class LiveCall implements Call {
       if (type === "conversation.item.input_audio_transcription.completed")
         options.onHeard(event.transcript);
       if (type === "input_audio_buffer.speech_started") {
-        endReadBack("cut");
+        if (readBack) endReadBack(endOfReadBack(readBack, playing));
         quiet.set("person", true);
         if (playing) cut = reply;
       }
