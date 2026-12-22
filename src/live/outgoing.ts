@@ -41,6 +41,7 @@ export const OFFER_MS = 60_000;
 /** A yes, with or without more, that came to nothing: the person must be told, since they said yes. */
 const YES_FIRST =
   /^(?:(?:um+|uh+|well|so)[\s,]+)*(?:yes|yeah|yep|yup|sure|ok|okay|correct|right|send|go ahead|do it|sounds good)\b/i;
+const NO = /^(?:no|nope|nah|cancel|change it|don't|do not|never mind)\b/i;
 const saysYes = (heard: string): boolean => YES_FIRST.test(heard.trim());
 const NOTHING_SENT: Heard = {
   line: "Not sent.",
@@ -157,9 +158,15 @@ export class Outgoing {
     this.#lastHeard = text;
     if (!pending) return this.#unsent && saysYes(text) ? NOTHING_SENT : {};
     // Whatever comes next ends the offer. Only a yes after a whole read-back sends it.
-    this.#clear();
-    if (!pending.spoken || !isYes(text))
-      return saysYes(text) ? NOTHING_SENT : { line: "Not sent." };
+    const sends = pending.spoken && isYes(text);
+    this.#clear(!sends);
+    if (!sends) {
+      if (saysYes(text)) return NOTHING_SENT;
+      // A no needs no correction; anything else leaves the voice unsure whether the offer still stands.
+      return NO.test(text.trim())
+        ? { line: "Not sent." }
+        : { line: "Not sent.", note: UNSENT_NOTE };
+    }
     try {
       await this.#send(pending.words);
       this.counts.sends++;

@@ -235,3 +235,22 @@ test("an offer that expires is told to the voice silently", async () => {
   vi.advanceTimersByTime(OFFER_MS + 1);
   expect(told).toHaveBeenCalledWith(expect.objectContaining({ aloud: false }));
 });
+
+test("after a whole read-back, 'Hold on.' then 'Yes.' is told nothing was sent", async () => {
+  const { send, outgoing } = call();
+  await offered(outgoing);
+  outgoing.readBack("spoken", readOut);
+  const other = await outgoing.heard("Hold on.");
+  expect(other.note).toMatchObject({ aloud: false, text: expect.stringContaining("not sent") });
+  expect(await outgoing.heard("Yes.")).toMatchObject({
+    note: { aloud: true, text: expect.stringContaining("Nothing was sent") },
+  });
+  expect(send).not.toHaveBeenCalled();
+});
+
+test("a plain no needs no note", async () => {
+  const { outgoing } = call();
+  await offered(outgoing);
+  outgoing.readBack("spoken", readOut);
+  expect(await outgoing.heard("No.")).toEqual({ line: "Not sent." });
+});
