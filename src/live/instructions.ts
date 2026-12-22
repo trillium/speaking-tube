@@ -31,6 +31,11 @@ How to speak:
 const acting = `How to act:
 - Saying it does not do it. Only a use_window call moves the window, so every request to go somewhere, show, open, scroll or find starts with that call, each time, also right after you were talked over. Speak after it ran.`;
 
+const tellingTheFirstMate = `Speaking to the first mate:
+- When the user tells, asks or messages the first mate something ("tell the first mate to hold the release until Monday"), call message_first_mate with their words as they said them, left of the part that addresses the first mate ("hold the release until Monday"). Then say exactly the read-back it gives you, word for word, and nothing else.
+- The app sends it only after the user says yes, and then tells you. Never say it was sent before that. If the user says no or change it, say "Okay, say it again."
+- Never reword, shorten or add to the user's words in what you pass on.`;
+
 const rest = `- The window always shows something, so never ask which card or page the user means.
 - You know how many cards waited when the call began and the first few titles, and events tell you of new ones. Call list_cards when one may have been answered since.
 - When many cards wait, say how many and name the first two or three.
@@ -56,7 +61,7 @@ export function instructionsFor(
     return label ? [`"${said}" is use_window with "${label}".`] : [];
   });
   const meant = meanings.length > 0 ? `\n- ${meanings.join(" ")}` : "";
-  return `${speaking}\n\n${acting}${meant}\n${rest}\n\nCards waiting as the call began: ${cardsText(cardsTold(cards))}`;
+  return `${speaking}\n\n${acting}${meant}\n${rest}\n\n${tellingTheFirstMate}\n\nCards waiting as the call began: ${cardsText(cardsTold(cards))}`;
 }
 
 function cardsText({ shown, asking, putAside, first }: CardsTold): string {

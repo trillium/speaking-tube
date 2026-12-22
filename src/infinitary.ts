@@ -176,6 +176,11 @@ export class Infinitary {
     return ranSchema.parse(await this.invoke("inf:window:run", command));
   }
 
+  /** Says words to the first mate as the person's own message, the one string `inf:converse` takes. */
+  async converse(words: string): Promise<void> {
+    await this.invoke("inf:converse", words);
+  }
+
   async close(): Promise<void> {
     if (this.#socket.readyState === WebSocket.CLOSED) return;
     const closed = once(this.#socket, "close");

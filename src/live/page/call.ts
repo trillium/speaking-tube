@@ -19,12 +19,20 @@ import { Quiet } from "./quiet.ts";
 import type { Call } from "./session.ts";
 import { type Line, Transcript } from "./transcript.ts";
 
+/** Sound that must stay away from the end of a read-back before it counts as heard whole. */
+const READ_BACK_QUIET_MS = 700;
+
 export type CallOptions = {
   instructions: string;
   tools: ToolCard[];
   /** Put into the history before the person says anything. */
   example: CallItem[];
   runTool(name: string, input: unknown): Promise<Done>;
+  /** A turn of the person's began, and later its words came. */
+  onTurn(): void;
+  onHeard(text: string): void;
+  /** How the read-back of words to send went: said whole, or cut off. `said` is its words. */
+  onReadBack(status: "spoken" | "cut", said: string): void;
   audio: HTMLAudioElement;
   onLines(lines: Line[]): void;
   onSpeaking(speaking: boolean): void;
@@ -73,12 +81,21 @@ export class LiveCall implements Call {
   readonly #session: RealtimeSession;
   readonly #microphone: MediaStream;
   readonly #quiet = new Quiet();
+  readonly #transcript: Transcript;
+  readonly #onLines: (lines: Line[]) => void;
   #stopWatching: () => void = () => {};
   #ended = false;
 
-  private constructor(session: RealtimeSession, microphone: MediaStream) {
+  private constructor(
+    session: RealtimeSession,
+    microphone: MediaStream,
+    transcript: Transcript,
+    onLines: (lines: Line[]) => void,
+  ) {
     this.#session = session;
     this.#microphone = microphone;
+    this.#transcript = transcript;
+    this.#onLines = onLines;
   }
 
   static async open(options: CallOptions, signal: AbortSignal): Promise<LiveCall> {
@@ -121,7 +138,7 @@ export class LiveCall implements Call {
       },
       tracingDisabled: true,
     });
-    const call = new LiveCall(session, microphone);
+    const call = new LiveCall(session, microphone, transcript, options.onLines);
     call.#listen(options, transcript);
     const giveUp = () => call.end();
     signal.addEventListener("abort", giveUp, { once: true });
@@ -148,21 +165,49 @@ export class LiveCall implements Call {
     /** The reply whose words came last, and one the person talked over. */
     let reply: string | undefined;
     let cut: string | undefined;
+    /** The reply that reads back words to send: it must be said whole, as written, with nobody talking over it. */
+    let readBack:
+      | { item?: string; generated: boolean; timer?: ReturnType<typeof setTimeout> }
+      | undefined;
+    const endReadBack = (status: "spoken" | "cut") => {
+      if (!readBack) return;
+      clearTimeout(readBack.timer);
+      const said = transcript.textOf(readBack.item ?? "");
+      readBack = undefined;
+      options.onReadBack(status, said);
+    };
+    const settleReadBack = () => {
+      if (!readBack?.generated || playing) return;
+      clearTimeout(readBack.timer);
+      readBack.timer = setTimeout(() => endReadBack("spoken"), READ_BACK_QUIET_MS);
+    };
     this.#stopWatching = watchPlayback(options.audio, (now) => {
       playing = now;
+      if (now && readBack) clearTimeout(readBack.timer);
+      else settleReadBack();
       quiet.set("playback", now);
       options.onSpeaking(now);
     });
     session.on("agent_tool_start", () => quiet.set("tool", true));
-    session.on("agent_tool_end", () => quiet.set("tool", false));
+    session.on("agent_tool_end", (_context, _agent, called) => {
+      quiet.set("tool", false);
+      if (called.name === "message_first_mate") readBack = { generated: false };
+    });
     session.on("error", ({ error }) => {
       if (!this.#ended) options.onError(messageOf(error));
     });
     session.on("transport_event", (event) => {
       const { type } = event;
       if (transcript.add(event)) options.onLines(transcript.lines);
-      if (type === "response.output_audio_transcript.delta") reply = event.item_id;
+      if (type === "response.output_audio_transcript.delta") {
+        reply = event.item_id;
+        if (readBack && readBack.item === undefined) readBack.item = event.item_id;
+      }
+      if (type === "input_audio_buffer.committed") options.onTurn();
+      if (type === "conversation.item.input_audio_transcription.completed")
+        options.onHeard(event.transcript);
       if (type === "input_audio_buffer.speech_started") {
+        endReadBack("cut");
         quiet.set("person", true);
         if (playing) cut = reply;
       }
@@ -174,8 +219,20 @@ export class LiveCall implements Call {
         cut = undefined;
       }
       if (type === "response.created") quiet.set("reply", true);
-      if (type === "response.done") quiet.set("reply", false);
+      if (type === "response.done") {
+        quiet.set("reply", false);
+        if (readBack?.item !== undefined) {
+          readBack.generated = true;
+          settleReadBack();
+        }
+      }
     });
+  }
+
+  /** Puts a line on the page about what the window did. */
+  note(text: string): void {
+    this.#transcript.note(text);
+    this.#onLines(this.#transcript.lines);
   }
 
   /** Passes on an update once nobody is talking. Aloud, the voice brings it up by itself. */

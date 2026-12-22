@@ -1,12 +1,16 @@
 import { z } from "zod";
 import type { Infinitary, WindowCommand } from "../infinitary.ts";
+import type { Outgoing } from "./outgoing.ts";
+import { plainText, type Summarize } from "./summaries.ts";
 import type { Update } from "./updates.ts";
 
 const cardsSchema = z.array(
   z.object({
     id: z.string(),
     title: z.string(),
-    actions: z.array(z.unknown()).default([]),
+    actions: z.array(z.object({ label: z.string().optional() })).default([]),
+    /** The card's words as HTML, which the summary reads. */
+    body: z.string().optional(),
     /** The person put it aside, off the stack the window shows. */
     minimized: z.boolean().optional(),
   }),
@@ -40,7 +44,7 @@ export function cardsTold(cards: readonly WaitingCard[]): CardsTold {
 }
 
 /** What the live voice uses of Infinitary, so a test can stand in for the window. */
-export type Window = Pick<Infinitary, "invoke" | "commands" | "run">;
+export type Window = Pick<Infinitary, "invoke" | "commands" | "run" | "converse">;
 
 export async function waitingCards(window: Window): Promise<WaitingCard[]> {
   return cardsSchema.parse(await window.invoke("inf:cards:list"));
@@ -51,6 +55,32 @@ export function updateOf(card: WaitingCard): Update {
   return { kind: card.actions.length > 0 ? "needs-you" : "finished", title: card.title };
 }
 
+/**
+ * What the voice says of a card that arrives: a short summary from the local model that ends by
+ * saying whether the card asks for a choice, which the card's buttons decide and the model does not.
+ * Without a model, or when it fails, the voice gets the title alone.
+ */
+export async function summarized(card: WaitingCard, summarize?: Summarize): Promise<Update> {
+  const update = updateOf(card);
+  if (!summarize) return update;
+  const buttons = card.actions.flatMap(({ label }) => (label ? [`"${label}"`] : []));
+  try {
+    const gist = await summarize(
+      [
+        `Card title: ${card.title}`,
+        `Card text: ${plainText(card.body ?? "")}`,
+        buttons.length > 0 ? `Its buttons: ${buttons.join(", ")}` : "",
+      ].join("\n"),
+    );
+    const asks =
+      card.actions.length > 0 ? "It asks you to choose something." : "It asks nothing of you.";
+    return { ...update, summary: `${gist} ${asks}` };
+  } catch (error) {
+    console.error("Could not summarize the card:", error);
+    return update;
+  }
+}
+
 /** `answer` goes to the voice. `shown` is what the page says happened, whatever the voice says. */
 export type Done = { answer: unknown; shown?: string };
 
@@ -59,10 +89,11 @@ type Tool = {
   description: string;
   /** Given the names of the window's commands. */
   parameters(commands: string[]): object;
-  run(window: Window, input: unknown): Promise<Done>;
+  run(window: Window, input: unknown, outgoing: Outgoing): Promise<Done>;
 };
 
 const inputSchema = z.object({ command: z.string() });
+const wordsSchema = z.object({ words: z.string() });
 
 /**
  * The window's commands that press a card's buttons: its choices, a note's Done and Decline, which
@@ -81,7 +112,7 @@ export const ANSWERS_A_CARD: ReadonlySet<string> = new Set([
 ]);
 const ANSWER_REFUSAL = "Only the user answers a card, in the window.";
 
-/** What the voice can do: read the waiting cards and move the window, never answer a card. */
+/** What the voice can do: read the waiting cards, move the window, offer words to the first mate; never answer a card. */
 export const tools: readonly Tool[] = [
   {
     name: "list_cards",
@@ -90,6 +121,19 @@ export const tools: readonly Tool[] = [
     parameters: () => ({ type: "object", properties: {} }),
     async run(window) {
       return { answer: cardsTold(await waitingCards(window)) };
+    },
+  },
+  {
+    name: "message_first_mate",
+    description:
+      "The user is speaking to the first mate: they said tell, ask or message the first mate something. Pass what they want to say, copied exactly from their words, without the part that addresses the first mate. Nothing is sent by this: it gives you the read-back to say, and the app sends only after the user says yes.",
+    parameters: () => ({
+      type: "object",
+      properties: { words: { type: "string" } },
+      required: ["words"],
+    }),
+    async run(_window, input, outgoing) {
+      return outgoing.propose(wordsSchema.parse(input).words);
     },
   },
   {

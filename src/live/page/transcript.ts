@@ -55,6 +55,11 @@ export class Transcript {
     return true;
   }
 
+  /** What a line says so far. */
+  textOf(id: string): string {
+    return this.#lines.get(id)?.text ?? "";
+  }
+
   get lines(): Line[] {
     return [...this.#lines.values()].filter(({ text }) => text.trim() !== "");
   }

@@ -1,0 +1,157 @@
+import { expect, test, vi } from "vitest";
+import { isYes, Outgoing, verbatim } from "../src/live/outgoing.ts";
+
+// Intent, from the captain: his exact transcribed words go to the first mate after a spoken yes,
+// never paraphrased, summarized or added to; "no" or a cut-off read-back sends nothing.
+const said = "Tell the first mate to hold the release until Monday.";
+const words = "hold the release until Monday";
+const readOut = `I'll send: ${words}. Send it?`;
+
+function call() {
+  const send = vi.fn(async (_words: string) => {});
+  const outgoing = new Outgoing(send);
+  return { send, outgoing };
+}
+
+async function offered(outgoing: Outgoing, heard = said, offer = words) {
+  await outgoing.heard(heard);
+  return outgoing.propose(offer);
+}
+
+test("the words sent are cut out of what was heard, as they were said", () => {
+  expect(verbatim(words, said)).toBe(words);
+  // The voice may pass the words in other case or punctuation; what goes keeps the person's own.
+  expect(verbatim("hold the release until monday", "Okay, Hold the release until Monday!")).toBe(
+    "Hold the release until Monday",
+  );
+  expect(
+    verbatim("hold the release until Monday", "Tell them: Hold the release, until Monday."),
+  ).toBe("Hold the release, until Monday");
+});
+
+test("words the person did not say are refused, so a paraphrase cannot go", () => {
+  expect(verbatim("hold the release until Tuesday", said)).toBeUndefined();
+  expect(verbatim("hold off on the release until Monday", said)).toBeUndefined();
+  expect(verbatim("", said)).toBeUndefined();
+  const { outgoing } = call();
+  return outgoing.heard(said).then(() => {
+    expect(outgoing.propose("please hold the release till Monday")).toEqual({
+      answer: expect.objectContaining({ error: expect.any(String) }),
+    });
+    expect(outgoing.pending).toBe(false);
+  });
+});
+
+test("it reads the words back, and sends them word for word only after a spoken yes", async () => {
+  const { send, outgoing } = call();
+  const { answer } = await offered(outgoing);
+  expect(answer).toMatchObject({ say: readOut });
+  expect(outgoing.readBack("spoken", readOut)).toEqual({});
+  expect(send).not.toHaveBeenCalled();
+  const done = await outgoing.heard("Yes.");
+  expect(send.mock.calls).toEqual([[words]]);
+  expect(done.line).toBe(`Sent to the first mate: ${words}`);
+  expect(outgoing.counts).toEqual({ readBacks: 1, sends: 1 });
+  expect(outgoing.pending).toBe(false);
+});
+
+test.each(["No.", "No, change it.", "Change it", "Hold on", "Yes, but make it Tuesday."])(
+  "%s after the read-back sends nothing and lets the person say it again",
+  async (answer) => {
+    const { send, outgoing } = call();
+    await offered(outgoing);
+    outgoing.readBack("spoken", readOut);
+    expect((await outgoing.heard(answer)).line).toBe("Not sent.");
+    expect(outgoing.pending).toBe(false);
+    // A yes now has nothing to send.
+    await outgoing.heard("Yes.");
+    expect(send).not.toHaveBeenCalled();
+  },
+);
+
+test("after a no, the words said again are what goes", async () => {
+  const { send, outgoing } = call();
+  await offered(outgoing);
+  outgoing.readBack("spoken", readOut);
+  await outgoing.heard("No.");
+  const again = await offered(
+    outgoing,
+    "Tell the first mate to hold the release until Tuesday.",
+    "hold the release until Tuesday",
+  );
+  expect(again.answer).toMatchObject({
+    say: "I'll send: hold the release until Tuesday. Send it?",
+  });
+  outgoing.readBack("spoken", "I'll send: hold the release until Tuesday. Send it?");
+  await outgoing.heard("Yes");
+  expect(send.mock.calls).toEqual([["hold the release until Tuesday"]]);
+});
+
+test("a read-back that was cut off sends nothing, even when a yes follows", async () => {
+  const { send, outgoing } = call();
+  await offered(outgoing);
+  expect(outgoing.readBack("cut", "I'll send: hold the")).toEqual({
+    line: "Not sent: the read-back was cut off.",
+  });
+  await outgoing.heard("Yes.");
+  expect(send).not.toHaveBeenCalled();
+  expect(outgoing.counts).toEqual({ readBacks: 0, sends: 0 });
+});
+
+test("a yes before the read-back was said whole sends nothing", async () => {
+  const { send, outgoing } = call();
+  await offered(outgoing);
+  await outgoing.heard("Yes.");
+  expect(send).not.toHaveBeenCalled();
+});
+
+test("a read-back that does not repeat the words sends nothing and tells the voice", async () => {
+  const { send, outgoing } = call();
+  await offered(outgoing);
+  const result = outgoing.readBack("spoken", "I'll tell them to hold off until Monday. Send it?");
+  expect(result.note?.text).toContain("Nothing was sent");
+  await outgoing.heard("Yes.");
+  expect(send).not.toHaveBeenCalled();
+});
+
+test("a yes with nothing offered sends nothing", async () => {
+  const { send, outgoing } = call();
+  await outgoing.heard("Yes.");
+  expect(send).not.toHaveBeenCalled();
+});
+
+test("one yes sends once", async () => {
+  const { send, outgoing } = call();
+  await offered(outgoing);
+  outgoing.readBack("spoken", readOut);
+  await outgoing.heard("Yes.");
+  await outgoing.heard("Yes.");
+  expect(send).toHaveBeenCalledOnce();
+});
+
+test("a send that fails is said as a failure and counted as not sent", async () => {
+  const outgoing = new Outgoing(async () => {
+    throw new Error("Infinitary did not answer.");
+  });
+  await offered(outgoing);
+  outgoing.readBack("spoken", readOut);
+  const result = await outgoing.heard("Yes.");
+  expect(result.line).toBe("Not sent: Infinitary did not answer.");
+  expect(outgoing.counts.sends).toBe(0);
+});
+
+test("only a plain yes counts as one", () => {
+  for (const yes of ["Yes.", "yeah", "Yes, send it.", "Okay!", "Go ahead", "Yep yep"])
+    expect(isYes(yes), yes).toBe(true);
+  for (const no of ["No", "Yes but", "Yes, and tell them Monday", "Maybe", "Not yet", ""])
+    expect(isYes(no), no).toBe(false);
+});
+
+test("the owner is told when an offer ends, so held updates can go", async () => {
+  const cleared = vi.fn();
+  const outgoing = new Outgoing(async () => {}, cleared);
+  await offered(outgoing);
+  expect(outgoing.pending).toBe(true);
+  outgoing.readBack("cut", "");
+  expect(cleared).toHaveBeenCalled();
+});

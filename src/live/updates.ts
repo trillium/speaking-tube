@@ -8,9 +8,11 @@
 import { z } from "zod";
 
 export const updateSchema = z.object({
-  /** needs-you: waiting for an answer. finished: a result. activity: anything else. */
-  kind: z.enum(["needs-you", "finished", "activity"]),
+  /** needs-you: waiting for an answer. finished: a result. reply: the first mate answered. activity: anything else. */
+  kind: z.enum(["needs-you", "finished", "reply", "activity"]),
   title: z.string(),
+  /** Words for the voice to say as they are, made by the local model. Without it the voice sums up the title. */
+  summary: z.string().optional(),
 });
 export type Update = z.infer<typeof updateSchema>;
 
@@ -36,9 +38,19 @@ export function withoutPaths(text: string): string {
 export function tell(update: Update, speaks: Speaks = "results"): Told {
   const title = withoutPaths(update.title);
   const aloud =
-    update.kind === "needs-you"
+    update.kind === "needs-you" || update.kind === "reply"
       ? speaks !== "never"
       : update.kind === "finished" && speaks === "results";
+  if (update.summary)
+    return {
+      aloud,
+      text: `${NOT_SAID} Say exactly this to the user, word for word, and nothing else: "${withoutPaths(update.summary)}"`,
+    };
+  if (update.kind === "reply")
+    return {
+      aloud,
+      text: `${NOT_SAID} The first mate replied: "${title}". Tell the user in one short sentence.`,
+    };
   if (update.kind === "needs-you")
     return {
       aloud,
