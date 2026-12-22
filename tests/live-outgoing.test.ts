@@ -166,8 +166,9 @@ test("an offer nobody answers ends by itself, and one never carries into the nex
   outgoing.readBack("spoken", readOut);
   vi.advanceTimersByTime(OFFER_MS + 1);
   expect(outgoing.pending).toBe(false);
-  await outgoing.heard("Yes.");
+  const late = await outgoing.heard("Yes.");
   expect(send).not.toHaveBeenCalled();
+  expect(late.note?.text).toContain("Nothing was sent");
 
   await offered(outgoing);
   outgoing.readBack("spoken", readOut);

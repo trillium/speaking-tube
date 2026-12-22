@@ -181,7 +181,7 @@ export class Outgoing {
   #expire(): void {
     clearTimeout(this.#expiry);
     this.#expiry = setTimeout(() => {
-      if (this.#pending) this.#clear();
+      if (this.#pending) this.#clear(true);
     }, OFFER_MS);
     this.#expiry.unref();
   }

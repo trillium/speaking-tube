@@ -98,6 +98,8 @@ button.addEventListener("click", async () => {
     if (await session.start()) show("Listening", true);
   } catch (error) {
     wanted = false;
+    // The server counts the call from its setup read, before the microphone and voice connect.
+    postJson("/hangup", {}).catch(console.error);
     show(error instanceof Error ? error.message : "The call did not start", false);
   }
 });
