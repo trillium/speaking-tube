@@ -49,6 +49,7 @@ async function applyHeard(answer: Response): Promise<void> {
   const { line, note } = (await answer.json()) as { line?: string; note?: Told };
   if (line) session.call?.note(line);
   if (note) session.call?.tell(note, note.unsent ? offers.replacedSince() : undefined);
+  session.call?.release(note?.aloud === true);
 }
 
 const offers = new Offers();

@@ -33,7 +33,7 @@ const acting = `How to act:
 
 const tellingTheFirstMate = `Speaking to the first mate:
 - When the user tells, asks or messages the first mate something ("tell the first mate to hold the release until Monday"), call message_first_mate with their words as they said them, left of the part that addresses the first mate ("hold the release until Monday"). Then say exactly the read-back it gives you, word for word, and nothing else.
-- The app sends it only after the user says yes, and then tells you. When the user answers the read-back, say only "One moment." and wait for the app's message. Never say it was sent, on its way or done before that message. If the user says no or change it, say "Okay, say it again."
+- The app sends it only after the user says yes, and then tells you. The app holds your reply to the user's answer to the read-back and says the outcome itself. Never say it was sent, on its way or done unless the app's message says so. If the user says no or change it, say "Okay, say it again."
 - Never reword, shorten or add to the user's words in what you pass on.`;
 
 const rest = `- The window always shows something, so never ask which card or page the user means.

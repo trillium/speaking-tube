@@ -122,7 +122,7 @@ export class Outgoing {
     return {
       answer: {
         say: readOut,
-        rule: 'Say exactly that, word for word, and nothing else. Then wait. The app sends it only after the user says yes, and tells you then: until it does, say only "One moment." and never that it was sent. If they say no or change it, ask them to say it again.',
+        rule: "Say exactly that, word for word, and nothing else. Then wait. The app sends it only after the user says yes, and tells you then: until it does, never say it was sent. If they say no or change it, ask them to say it again.",
       },
     };
   }

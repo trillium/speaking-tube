@@ -91,7 +91,7 @@ test("the voice is taught with the names this window gives its commands", async 
   expect(instructions).toContain('"go to the next card" is use_window with "Next card".');
   // Intent, from the captain: a voice that clearly takes his words back, so it says nothing of a
   // send until the app reports one.
-  expect(instructions).toContain('say only "One moment."');
+  expect(instructions).toContain("holds your reply to the user's answer");
   // The window here has no task board, so the voice is not taught a name for it.
   expect(instructions).not.toContain("open the board");
   const calls = example.filter(({ type }: { type: string }) => type === "function_call");

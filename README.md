@@ -101,7 +101,8 @@ the app refuses words you did not say. Anything but a plain yes after the read-b
 "change it", another request, or a yes before the read-back ended. Talking over the read-back cancels
 it too, so say it again. Say the whole message in one breath: only the last thing you said before
 the read-back counts, so after a pause the voice reads back only the last part, or asks you to say
-the whole message again. When the first mate replies, or a new card arrives, the voice says a short
+the whole message again. After a whole read-back the page cancels the voice's own reply to your
+answer, so the outcome, "Sent." or "Nothing was sent", is the first thing said. When the first mate replies, or a new card arrives, the voice says a short
 summary and whether the card asks you to choose. The summary is written by the model already running
 in Ollama on your computer (`SUMMARY_MODEL` and `SUMMARY_API` name another local one), never a cloud
 model. The call still never presses a card's buttons.

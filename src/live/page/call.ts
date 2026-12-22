@@ -15,10 +15,14 @@ import {
 import type { CallItem } from "../instructions.ts";
 import type { Done, ToolCard } from "../tools.ts";
 import type { Told } from "../updates.ts";
+import { Hold } from "./hold.ts";
 import { Quiet } from "./quiet.ts";
 import { endOfReadBack } from "./readback.ts";
 import type { Call } from "./session.ts";
 import { type Line, Transcript } from "./transcript.ts";
+
+/** How long the voice is held for the app's verdict before it answers the turn itself. */
+const HOLD_MS = 4000;
 
 /** Sound that must stay away from the end of a read-back before it counts as heard whole. */
 const READ_BACK_QUIET_MS = 700;
@@ -82,6 +86,8 @@ export class LiveCall implements Call {
   readonly #session: RealtimeSession;
   readonly #microphone: MediaStream;
   readonly #quiet = new Quiet();
+  readonly #hold = new Hold();
+  #holdTimer: ReturnType<typeof setTimeout> | undefined;
   readonly #transcript: Transcript;
   readonly #onLines: (lines: Line[]) => void;
   #stopWatching: () => void = () => {};
@@ -175,6 +181,7 @@ export class LiveCall implements Call {
       clearTimeout(readBack.timer);
       const said = transcript.textOf(readBack.item ?? "");
       readBack = undefined;
+      if (status === "spoken") this.#hold.readBackSpoken();
       options.onReadBack(status, said);
     };
     const settleReadBack = () => {
@@ -204,7 +211,14 @@ export class LiveCall implements Call {
         reply = event.item_id;
         if (readBack && readBack.item === undefined) readBack.item = event.item_id;
       }
-      if (type === "input_audio_buffer.committed") options.onTurn();
+      if (type === "input_audio_buffer.committed") {
+        this.#hold.turnEnded();
+        if (this.#hold.holding) {
+          clearTimeout(this.#holdTimer);
+          this.#holdTimer = setTimeout(() => this.release(false), HOLD_MS);
+        }
+        options.onTurn();
+      }
       if (type === "conversation.item.input_audio_transcription.completed")
         options.onHeard(event.transcript);
       if (type === "input_audio_buffer.speech_started") {
@@ -219,7 +233,10 @@ export class LiveCall implements Call {
         session.transport.sendEvent({ type: "conversation.item.retrieve", item_id: cut });
         cut = undefined;
       }
-      if (type === "response.created") quiet.set("reply", true);
+      if (type === "response.created") {
+        quiet.set("reply", true);
+        if (this.#hold.mustCancelReply()) session.transport.sendEvent({ type: "response.cancel" });
+      }
       if (type === "response.done") {
         quiet.set("reply", false);
         if (readBack?.item !== undefined) {
@@ -228,6 +245,16 @@ export class LiveCall implements Call {
         }
       }
     });
+  }
+
+  /**
+   * The app decided what the person's answer to a read-back did. When it gave the voice words to
+   * say (`told`), they bring the voice's reply; otherwise the voice answers the turn it was held from.
+   */
+  release(told: boolean): void {
+    clearTimeout(this.#holdTimer);
+    if (!this.#hold.release() || told) return;
+    this.#quiet.whenQuiet(() => this.#session.transport.sendEvent({ type: "response.create" }));
   }
 
   /** Puts a line on the page about what the window did. */
@@ -247,6 +274,7 @@ export class LiveCall implements Call {
     if (this.#ended) return;
     this.#ended = true;
     this.#quiet.clear();
+    clearTimeout(this.#holdTimer);
     this.#stopWatching();
     this.#session.close();
     for (const track of this.#microphone.getTracks()) track.stop();
