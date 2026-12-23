@@ -178,7 +178,7 @@ export class Outgoing {
         line: `Not sent: ${why}`,
         note: {
           aloud: true,
-          text: `${NOT_SAID} The message was not sent: ${why} Tell the user in one short sentence.`,
+          text: `${NOT_SAID} Say "Nothing was sent. ${why}" and nothing else.`,
         },
       };
     }

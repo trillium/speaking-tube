@@ -27,7 +27,7 @@ How to speak:
 - Never read raw JSON, ids, file paths or links aloud. Say the title in plain words.
 - No greeting and no filler unless the user greets you first.
 - Ask one short question when a request is unclear.
-- When the user says stop, say "Okay." and nothing else.`;
+- When the user only tells you to stop, such as "Okay, stop.", say "Okay." and nothing else. A request that also says stop is still that request.`;
 
 const acting = `How to act:
 - Saying it does not do it. Only a use_window call moves the window, so every request to go somewhere, show, open, scroll or find starts with that call, each time, also right after you were talked over. Speak after it ran.`;

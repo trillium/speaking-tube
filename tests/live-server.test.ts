@@ -92,7 +92,10 @@ test("the voice is taught with the names this window gives its commands", async 
   // Intent, from the captain: a voice that clearly takes his words back, so it says nothing of a
   // send until the app reports one.
   // Intent, from review: a person who says stop gets a stop, not the card's ask again.
-  expect(instructions).toContain('When the user says stop, say "Okay." and nothing else.');
+  expect(instructions).toContain(
+    'When the user only tells you to stop, such as "Okay, stop.", say "Okay." and nothing else.',
+  );
+  expect(instructions).toContain("A request that also says stop is still that request.");
   expect(instructions).toContain("holds your reply to the user's answer");
   // The window here has no task board, so the voice is not taught a name for it.
   expect(instructions).not.toContain("open the board");

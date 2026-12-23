@@ -138,6 +138,9 @@ test("a send that fails is said as a failure and counted as not sent", async () 
   outgoing.readBack("spoken", readOut);
   const result = await outgoing.heard("Yes.");
   expect(result.line).toBe("Not sent: Infinitary did not answer.");
+  expect(result.note?.text).toContain(
+    'Say "Nothing was sent. Infinitary did not answer." and nothing else.',
+  );
   expect(outgoing.counts.sends).toBe(0);
 });
 
