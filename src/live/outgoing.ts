@@ -1,3 +1,4 @@
+import { OFFER_MS } from "./limits.ts";
 import type { Told } from "./updates.ts";
 import { NOT_SAID } from "./updates.ts";
 
@@ -35,8 +36,7 @@ export function verbatim(words: string, heard: string): string | undefined {
   return undefined;
 }
 
-/** How long an offer waits for its yes. */
-export const OFFER_MS = 60_000;
+export { OFFER_MS };
 
 /** A yes, with or without more, that came to nothing: the person must be told, since they said yes. */
 const YES_FIRST =

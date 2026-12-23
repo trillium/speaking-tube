@@ -83,6 +83,39 @@ test("an offer made after the app told the outcome of a yes is refused, once", (
   expect(hold.mustCancelReply()).toBe(false);
 });
 
+// Intent, from the review: a slow app answers a yes after the hold's timer released it. The cancelled
+// reply's offer is still stale, and an offer asked while the app has not answered yet is too.
+test("words the app tells after the hold timed out still refuse the held reply's offer", () => {
+  const hold = new Hold();
+  hold.readBackSpoken();
+  hold.turnEnded();
+  const fromHeld = hold.fromHeldReply();
+  hold.release(false);
+  hold.release(true);
+  expect(hold.refuseOffer(fromHeld)).toBe(true);
+});
+
+test("an offer asked while the app has not answered yet is refused", () => {
+  const hold = new Hold();
+  hold.readBackSpoken();
+  hold.turnEnded();
+  expect(hold.refuseOffer(hold.fromHeldReply())).toBe(true);
+});
+
+// Intent, from the captain's choice on the changed-message card: after a not-sent outcome the next
+// turn waits for the app, until the app would stop answering a yes with "Nothing was sent".
+test("an offer that ended unsent holds the next turn until the wait ends", () => {
+  const hold = new Hold();
+  hold.awaitYes();
+  hold.turnEnded();
+  expect(hold.mustCancelReply()).toBe(true);
+  const later = new Hold();
+  later.awaitYes();
+  later.offerEnded();
+  later.turnEnded();
+  expect(later.mustCancelReply()).toBe(false);
+});
+
 test("what the app told in one turn does not refuse the next turn's offer", () => {
   const hold = new Hold();
   hold.readBackSpoken();

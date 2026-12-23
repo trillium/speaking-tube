@@ -1,7 +1,8 @@
 /**
- * Keeps the voice from answering, by itself, the person's turn right after a read-back, whole or cut. The
- * app decides what a yes does; a voice that answers first sometimes says a message went when
- * nothing was sent. The turn is still heard and passed to the app, and once the app has decided,
+ * Keeps the voice from answering, by itself, the person's turn when a yes to the last offer still
+ * gets an answer from the app: right after a read-back, whole or cut, and after an offer that ended
+ * unsent, for as long as a yes still gets "Nothing was sent". The app decides what a yes does; a
+ * voice that answers first sometimes says a message went when nothing was sent. The turn is still heard and passed to the app, and once the app has decided,
  * the voice speaks the app's own words, or answers the turn itself when the app had none.
  */
 export class Hold {
@@ -17,6 +18,11 @@ export class Hold {
 
   /** A read-back ended, whole or cut: the person's next turn is the answer to it. */
   readBackSpoken(): void {
+    this.#armed = true;
+  }
+
+  /** An offer ended unsent, but a yes to it still gets "Nothing was sent" from the app. */
+  awaitYes(): void {
     this.#armed = true;
   }
 
@@ -69,15 +75,16 @@ export class Hold {
 
   /**
    * An offer to send words from the cancelled reply, asked after the person's words reached the app.
-   * A changed message is a new offer, and runs. After a yes the app has spoken, so it is stale: refused.
+   * A changed message is a new offer, and runs. After a yes the app has spoken, so it is stale:
+   * refused. So is one asked while the app has not answered yet, since the hold's words may still come.
    */
   refuseOffer(fromHeld: boolean): boolean {
-    if (!fromHeld || !this.#told) return false;
+    if (!fromHeld || !(this.#told || this.#holding)) return false;
     this.#owed = true;
     return true;
   }
 
-  /** The voice made an offer: its read-back answers the person, so a reply asked for earlier is not needed. */
+  /** An offer was made, run or refused by the app: it answers the person, so a reply asked for earlier is not needed. */
   offerMade(): void {
     this.#offers++;
   }
@@ -88,10 +95,13 @@ export class Hold {
     return () => this.#offers === then;
   }
 
-  /** The app decided (or took too long). True when the voice has not been given words to say. */
+  /**
+   * The app decided (or took too long). True when the voice has not been given words to say. Words
+   * that come after the hold timed out still count as told for the rest of the turn.
+   */
   release(told = false): boolean {
     const was = this.#holding;
-    if (was) this.#told = told;
+    if (told) this.#told = true;
     this.#holding = false;
     return was;
   }
