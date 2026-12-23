@@ -13,7 +13,6 @@ import {
   tool,
 } from "@openai/agents-realtime";
 import type { CallItem } from "../instructions.ts";
-import { OFFER_MS } from "../limits.ts";
 import type { Done, ToolCard } from "../tools.ts";
 import type { Told } from "../updates.ts";
 import { Hold } from "./hold.ts";
@@ -94,7 +93,6 @@ export class LiveCall implements Call {
   readonly #hold: Hold;
   #audio!: HTMLAudioElement;
   #holdTimer: ReturnType<typeof setTimeout> | undefined;
-  #yesTimer: ReturnType<typeof setTimeout> | undefined;
   readonly #transcript: Transcript;
   readonly #onLines: (lines: Line[]) => void;
   #stopWatching: () => void = () => {};
@@ -134,12 +132,9 @@ export class LiveCall implements Call {
               hold.refuseTool();
               return refused;
             }
-            const { answer, shown } = await options.runTool(name, input, () => {
-              const refuse = hold.refuseOffer(fromHeld);
-              // Counted when the call proceeds, refused by the app or not.
-              if (!refuse) hold.offerMade();
-              return !refuse;
-            });
+            const { answer, shown } = await options.runTool(name, input, () =>
+              hold.offerAsked(fromHeld),
+            );
             if (typeof answer === "object" && answer !== null && "ignored" in answer)
               return refused;
             if (shown) {
@@ -238,7 +233,6 @@ export class LiveCall implements Call {
         if (readBack && readBack.item === undefined) readBack.item = event.item_id;
       }
       if (type === "input_audio_buffer.committed") {
-        clearTimeout(this.#yesTimer);
         this.#hold.turnEnded();
         options.audio.muted = this.#hold.silent;
         if (this.#hold.holding) {
@@ -302,11 +296,8 @@ export class LiveCall implements Call {
   }
 
   /** The offer ended unsent, but a yes still gets "Nothing was sent": the next turn waits for the app. */
-  awaitYes(): void {
-    this.#hold.awaitYes();
-    clearTimeout(this.#yesTimer);
-    // The app answers a yes with "Nothing was sent" only for this long.
-    this.#yesTimer = setTimeout(() => this.#hold.offerEnded(), OFFER_MS);
+  awaitYes(fresh = false): void {
+    this.#hold.awaitYes(fresh);
   }
 
   /** An offer ended without an answer, so the next turn is not the answer to one. */
@@ -332,7 +323,6 @@ export class LiveCall implements Call {
     this.#ended = true;
     this.#quiet.clear();
     clearTimeout(this.#holdTimer);
-    clearTimeout(this.#yesTimer);
     this.#stopWatching();
     // One audio element serves every call: a mute left from the hold would silence the next one.
     this.#audio.muted = false;

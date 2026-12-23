@@ -134,6 +134,7 @@ addEventListener("pagehide", () =>
 
 new EventSource("/updates").addEventListener("message", ({ data }) => {
   const told = JSON.parse(data) as Told;
-  if (told.unsent) session.call?.offerEnded();
+  // The offer expired: the app still answers a yes with "Nothing was sent" for another while.
+  if (told.unsent) session.call?.awaitYes(true);
   session.call?.tell(told, told.unsent ? offers.replacedSince() : undefined);
 });

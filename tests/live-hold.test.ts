@@ -1,4 +1,5 @@
 import { expect, test } from "vitest";
+import { OFFER_MS } from "../src/live/limits.ts";
 import { Hold } from "../src/live/page/hold.ts";
 import { afterAnswer, endsAnswerWait } from "../src/live/page/offers.ts";
 
@@ -116,6 +117,35 @@ test("an offer that ended unsent holds the next turn until the wait ends", () =>
   expect(later.mustCancelReply()).toBe(false);
 });
 
+// Intent, from the review: the hold after a not-sent outcome lasts only as long as the app still
+// answers a yes with "Nothing was sent", counted from the first arm, and never ends a later read-back's arm.
+test("re-arming each turn does not stretch the wait past the app's window", () => {
+  const hold = new Hold();
+  hold.awaitYes(false, 0);
+  hold.turnEnded(30_000);
+  expect(hold.holding).toBe(true);
+  hold.release();
+  hold.awaitYes(false, 30_000);
+  hold.turnEnded(OFFER_MS + 1);
+  expect(hold.holding).toBe(false);
+});
+
+test("an offer that just expired starts a new wait", () => {
+  const hold = new Hold();
+  hold.awaitYes(false, 0);
+  hold.awaitYes(true, OFFER_MS + 10);
+  hold.turnEnded(OFFER_MS + 20);
+  expect(hold.holding).toBe(true);
+});
+
+test("a later read-back's arm is not dropped by an earlier window", () => {
+  const hold = new Hold();
+  hold.awaitYes(false, 0);
+  hold.readBackSpoken();
+  hold.turnEnded(OFFER_MS + 5);
+  expect(hold.holding).toBe(true);
+});
+
 test("what the app told in one turn does not refuse the next turn's offer", () => {
   const hold = new Hold();
   hold.readBackSpoken();
@@ -125,13 +155,23 @@ test("what the app told in one turn does not refuse the next turn's offer", () =
   expect(hold.refuseOffer(true)).toBe(false);
 });
 
-test("a reply asked for before an offer was made is no longer wanted", () => {
+test("a reply asked for before an offer was asked is no longer wanted", () => {
   const hold = new Hold();
   const wanted = hold.replyStillWanted();
   expect(wanted()).toBe(true);
-  hold.offerMade();
+  expect(hold.offerAsked(false)).toBe(true);
   expect(wanted()).toBe(false);
   expect(hold.replyStillWanted()()).toBe(true);
+});
+
+test("an offer the hold refuses is not counted, so the reply is still wanted", () => {
+  const hold = new Hold();
+  hold.readBackSpoken();
+  hold.turnEnded();
+  const fromHeld = hold.fromHeldReply();
+  const wanted = hold.replyStillWanted();
+  expect(hold.offerAsked(fromHeld)).toBe(false);
+  expect(wanted()).toBe(true);
 });
 
 // Intent, from the captain's choice on the voice-outcome card: after a yes, the voice stays quiet

@@ -1,12 +1,17 @@
+import { OFFER_MS } from "../limits.ts";
+
 /**
  * Keeps the voice from answering, by itself, the person's turn when a yes to the last offer still
  * gets an answer from the app: right after a read-back, whole or cut, and after an offer that ended
  * unsent, for as long as a yes still gets "Nothing was sent". The app decides what a yes does; a
- * voice that answers first sometimes says a message went when nothing was sent. The turn is still heard and passed to the app, and once the app has decided,
- * the voice speaks the app's own words, or answers the turn itself when the app had none.
+ * voice that answers first sometimes says a message went when nothing was sent. The turn is still
+ * heard and passed to the app, and once the app has decided, the voice speaks the app's own words,
+ * or answers the turn itself when the app had none.
  */
 export class Hold {
   #armed = false;
+  /** Until when the app still answers a yes with "Nothing was sent"; set when an offer ends unsent. */
+  #yesUntil: number | undefined;
   #holding = false;
   /** A tool call was refused: the next reply is its continuation. The SDK merges several into one. */
   #owed = false;
@@ -19,18 +24,26 @@ export class Hold {
   /** A read-back ended, whole or cut: the person's next turn is the answer to it. */
   readBackSpoken(): void {
     this.#armed = true;
+    this.#yesUntil = undefined;
   }
 
-  /** An offer ended unsent, but a yes to it still gets "Nothing was sent" from the app. */
-  awaitYes(): void {
+  /**
+   * An offer ended unsent, but a yes to it still gets "Nothing was sent" from the app for OFFER_MS.
+   * The window is counted from the first call, so re-arming after each turn does not stretch it past
+   * the app's; `fresh` starts it anew for an offer that has just expired.
+   */
+  awaitYes(fresh = false, now = Date.now()): void {
+    if (fresh || this.#yesUntil === undefined) this.#yesUntil = now + OFFER_MS;
     this.#armed = true;
   }
 
   /** The person's turn ended. */
-  turnEnded(): void {
+  turnEnded(now = Date.now()): void {
     this.#told = false;
     if (!this.#armed) return;
     this.#armed = false;
+    // A yes this late meets no "Nothing was sent", so the voice may answer it.
+    if (this.#yesUntil !== undefined && now >= this.#yesUntil) return;
     this.#holding = true;
   }
 
@@ -84,9 +97,14 @@ export class Hold {
     return true;
   }
 
-  /** An offer was made, run or refused by the app: it answers the person, so a reply asked for earlier is not needed. */
-  offerMade(): void {
+  /**
+   * The voice asks to offer words to send. True when the call may run: it is counted, since the app
+   * answers the person with it, run or refused, so a reply asked for earlier is not needed.
+   */
+  offerAsked(fromHeld: boolean): boolean {
+    if (this.refuseOffer(fromHeld)) return false;
     this.#offers++;
+    return true;
   }
 
   /** For a reply asked for now: false once an offer has been made since. */
