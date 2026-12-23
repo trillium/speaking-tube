@@ -10,20 +10,18 @@ export function endsAnswerWait(
 }
 
 /**
- * Counts the offers a call has made, so a silent "not sent" note about an offer that a newer one
- * has replaced is dropped: said again at once, the same words would make the note read as being
- * about the offer that really waits for its yes.
- */
-/**
- * What to tell the voice once the server has answered. A cut read-back's note arrives while the
- * person is still talking: queued then, it would sit ahead of the voice's answer to the turn that
- * cut it, so it waits for the next answer and is told after the voice has been released.
+ * What to tell the voice once the server has answered. A cut read-back's silent note arrives while
+ * the person is still talking: queued then, it would sit ahead of the voice's answer to the turn
+ * that cut it, so it waits for the next answer and is told after the voice has been released. A
+ * spoken note, such as the correction after a refused read-back, is told at once.
  */
 export function afterAnswer<T>(
   from: "readback" | "heard",
   note: T | undefined,
   waiting: T | undefined,
+  aloud: boolean,
 ): { tellNow: T[]; waiting: T | undefined } {
+  if (from === "readback" && note !== undefined && aloud) return { tellNow: [note], waiting };
   if (from === "readback") return { tellNow: [], waiting: note ?? waiting };
   return {
     tellNow: [note, waiting].filter((item): item is T => item !== undefined),
@@ -31,6 +29,11 @@ export function afterAnswer<T>(
   };
 }
 
+/**
+ * Counts the offers a call has made, so a silent "not sent" note about an offer that a newer one
+ * has replaced is dropped: said again at once, the same words would make the note read as being
+ * about the offer that really waits for its yes.
+ */
 export class Offers {
   #started = 0;
 

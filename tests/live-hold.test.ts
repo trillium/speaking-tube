@@ -94,14 +94,22 @@ test("the answer to the person's own words ends the wait", () => {
 // Intent, from the review: a cut read-back's note must not queue ahead of the voice's answer to the
 // turn that cut it, so it is told only after the next answer.
 test("a cut read-back's note waits for the next answer and is told after it", () => {
-  const first = afterAnswer("readback", "not sent", undefined);
+  const first = afterAnswer("readback", "not sent", undefined, false);
   expect(first).toEqual({ tellNow: [], waiting: "not sent" });
-  expect(afterAnswer("heard", undefined, first.waiting)).toEqual({
+  expect(afterAnswer("heard", undefined, first.waiting, false)).toEqual({
     tellNow: ["not sent"],
     waiting: undefined,
   });
-  expect(afterAnswer("heard", "spoken note", first.waiting).tellNow).toEqual([
+  expect(afterAnswer("heard", "spoken note", first.waiting, true).tellNow).toEqual([
     "spoken note",
     "not sent",
   ]);
+});
+
+// Intent, from the review: the spoken correction after a refused read-back is said at once.
+test("a spoken note on a read-back's answer is told at once", () => {
+  expect(afterAnswer("readback", "say it again", undefined, true)).toEqual({
+    tellNow: ["say it again"],
+    waiting: undefined,
+  });
 });
