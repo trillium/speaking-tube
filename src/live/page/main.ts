@@ -56,6 +56,7 @@ async function applyHeard(answer: Response, from: "readback" | "heard"): Promise
     from,
     note && { note, skip: note.unsent ? offers.replacedSince() : undefined },
     waiting,
+    note?.aloud === true,
   );
   waiting = next.waiting;
   for (const { note: told, skip } of next.tellNow) session.call?.tell(told, skip);
