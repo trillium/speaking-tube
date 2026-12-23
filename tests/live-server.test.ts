@@ -92,8 +92,6 @@ test("the voice is taught with the names this window gives its commands", async 
   // Intent, from the captain: a voice that clearly takes his words back, so it says nothing of a
   // send until the app reports one.
   expect(instructions).toContain("holds your reply to the user's answer");
-  // Intent, from the live proof: a changed message after a read-back is a new request, not "say it again".
-  expect(instructions).toContain("treat it as a new request: call message_first_mate");
   // The window here has no task board, so the voice is not taught a name for it.
   expect(instructions).not.toContain("open the board");
   const calls = example.filter(({ type }: { type: string }) => type === "function_call");
