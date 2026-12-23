@@ -56,3 +56,27 @@ test("a tool call with nothing held runs", () => {
   expect(hold.refusesTool()).toBe(false);
   expect(hold.mustCancelReply()).toBe(false);
 });
+
+// Intent, from the captain's choice on the voice-outcome card: after a yes, the voice stays quiet
+// until the app has sent the message or refused it. The speech server makes a reply's first sound
+// before it handles the cancel, so the page mutes its played audio from the turn's end.
+test("the page is silent from the turn that answers a read-back until the cancelled reply is done", () => {
+  const hold = new Hold();
+  expect(hold.silent).toBe(false);
+  hold.readBackSpoken();
+  hold.turnEnded();
+  expect(hold.silent).toBe(true);
+  expect(hold.mustCancelReply()).toBe(true);
+  hold.release();
+  expect(hold.silent).toBe(true);
+  hold.replyDone();
+  expect(hold.silent).toBe(false);
+});
+
+// Intent, from the review: a yes said over a read-back's end cuts it, and its reply is held too.
+test("a cut read-back is answered by the app first, like a whole one", () => {
+  const hold = new Hold();
+  hold.readBackSpoken();
+  hold.turnEnded();
+  expect(hold.mustCancelReply()).toBe(true);
+});

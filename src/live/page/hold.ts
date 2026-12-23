@@ -9,8 +9,10 @@ export class Hold {
   #holding = false;
   /** A tool call was refused: the next reply is its continuation. The SDK merges several into one. */
   #owed = false;
+  /** A reply was cancelled and its response has not finished: its sound may still be arriving. */
+  #cancelling = false;
 
-  /** A read-back was said whole: the person's next turn is the answer to it. */
+  /** A read-back ended, whole or cut: the person's next turn is the answer to it. */
   readBackSpoken(): void {
     this.#armed = true;
   }
@@ -29,11 +31,23 @@ export class Hold {
 
   /** The speech server began a reply of its own: true when it must be cancelled. */
   mustCancelReply(): boolean {
-    if (this.#owed) {
-      this.#owed = false;
-      return true;
-    }
-    return this.#holding;
+    if (this.#owed) this.#owed = false;
+    else if (!this.#holding) return false;
+    this.#cancelling = true;
+    return true;
+  }
+
+  /** The cancelled reply's response ended. */
+  replyDone(): void {
+    this.#cancelling = false;
+  }
+
+  /**
+   * Nothing the voice says on its own may be played: the speech server makes a reply's first sound
+   * before it handles the cancel, so the page mutes until the app's words are due.
+   */
+  get silent(): boolean {
+    return this.#holding || this.#owed || this.#cancelling;
   }
 
   /**

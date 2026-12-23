@@ -42,7 +42,8 @@ export class Transcript {
   #heard(item: unknown): boolean {
     const { id, content } = (item ?? {}) as { id?: unknown; content?: unknown };
     if (typeof id !== "string" || !Array.isArray(content)) return false;
-    if (this.#lines.get(id)?.who !== "voice") return false;
+    const { role } = item as { role?: unknown };
+    if (this.#lines.get(id)?.who !== "voice" && role !== "assistant") return false;
     const words = content.map((part: { transcript?: unknown; text?: unknown }) =>
       [part.transcript, part.text].find((text) => typeof text === "string"),
     );

@@ -87,6 +87,7 @@ export class LiveCall implements Call {
   readonly #microphone: MediaStream;
   readonly #quiet = new Quiet();
   readonly #hold: Hold;
+  #audio!: HTMLAudioElement;
   #holdTimer: ReturnType<typeof setTimeout> | undefined;
   readonly #transcript: Transcript;
   readonly #onLines: (lines: Line[]) => void;
@@ -151,6 +152,7 @@ export class LiveCall implements Call {
       tracingDisabled: true,
     });
     const call = new LiveCall(session, microphone, transcript, options.onLines, hold);
+    call.#audio = options.audio;
     call.#listen(options, transcript);
     const giveUp = () => call.end();
     signal.addEventListener("abort", giveUp, { once: true });
@@ -188,7 +190,7 @@ export class LiveCall implements Call {
       clearTimeout(readBack.timer);
       const said = transcript.textOf(readBack.item ?? "");
       readBack = undefined;
-      if (status === "spoken") this.#hold.readBackSpoken();
+      this.#hold.readBackSpoken();
       options.onReadBack(status, said);
     };
     const settleReadBack = () => {
@@ -209,18 +211,26 @@ export class LiveCall implements Call {
       if (called.name === "message_first_mate" && offersReadBack(result))
         readBack = { generated: false };
     });
+    // A reply cancelled before any sound has no copy on the speech server to retrieve.
     session.on("error", ({ error }) => {
-      if (!this.#ended) options.onError(messageOf(error));
+      const text = messageOf(error);
+      if (!this.#ended && !/no conversation item/i.test(text)) options.onError(text);
     });
     session.on("transport_event", (event) => {
       const { type } = event;
-      if (transcript.add(event)) options.onLines(transcript.lines);
+      // A reply the hold cancelled shows only what a retrieve says was heard, never its text.
+      const hidden =
+        cancelled &&
+        (type === "response.output_audio_transcript.delta" ||
+          type === "response.output_audio_transcript.done");
+      if (!hidden && transcript.add(event)) options.onLines(transcript.lines);
       if (type === "response.output_audio_transcript.delta") {
         reply = event.item_id;
         if (readBack && readBack.item === undefined) readBack.item = event.item_id;
       }
       if (type === "input_audio_buffer.committed") {
         this.#hold.turnEnded();
+        options.audio.muted = this.#hold.silent;
         if (this.#hold.holding) {
           clearTimeout(this.#holdTimer);
           this.#holdTimer = setTimeout(() => this.release(false), HOLD_MS);
@@ -245,6 +255,7 @@ export class LiveCall implements Call {
         quiet.set("reply", true);
         if (this.#hold.mustCancelReply()) {
           cancelled = true;
+          options.audio.muted = true;
           session.transport.sendEvent({ type: "response.cancel" });
         }
       }
@@ -254,6 +265,8 @@ export class LiveCall implements Call {
           session.transport.sendEvent({ type: "conversation.item.retrieve", item_id: reply });
         }
         cancelled = false;
+        this.#hold.replyDone();
+        this.#unmuteIfDue();
         if (readBack?.item !== undefined) {
           readBack.generated = true;
           settleReadBack();
@@ -268,8 +281,14 @@ export class LiveCall implements Call {
    */
   release(told: boolean): void {
     clearTimeout(this.#holdTimer);
-    if (!this.#hold.release() || told) return;
+    const was = this.#hold.release();
+    this.#unmuteIfDue();
+    if (!was || told) return;
     this.#quiet.whenQuiet(() => this.#session.transport.sendEvent({ type: "response.create" }));
+  }
+
+  #unmuteIfDue(): void {
+    this.#audio.muted = this.#hold.silent;
   }
 
   /** An offer ended without an answer, so the next turn is not the answer to one. */

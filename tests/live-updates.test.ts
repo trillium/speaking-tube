@@ -92,3 +92,16 @@ test("a reply the person talked over keeps only the words that were heard", () =
   expect(transcript.add(heard)).toBe(true);
   expect(transcript.lines).toEqual([{ who: "voice", text: "Once upon a time" }]);
 });
+
+// Intent, from the review: a reply the hold cancelled is never shown from its own text; the page
+// puts back only the words the speech server's copy says were heard.
+test("a retrieved reply with no line yet shows its heard words, and a retrieved person's item shows nothing", () => {
+  const transcript = new Transcript();
+  const item = (role: string, text: string) => ({
+    type: "conversation.item.retrieved",
+    item: { id: "x", type: "message", role, content: [{ type: "output_audio", transcript: text }] },
+  });
+  expect(transcript.add(item("user", "hold the release"))).toBe(false);
+  expect(transcript.add(item("assistant", "I've sent"))).toBe(true);
+  expect(transcript.lines).toEqual([{ who: "voice", text: "I've sent" }]);
+});
