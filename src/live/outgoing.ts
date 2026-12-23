@@ -47,7 +47,7 @@ const NOTHING_SENT: Heard = {
   line: "Not sent.",
   note: {
     aloud: true,
-    text: `${NOT_SAID} Nothing was sent. Tell the user in one short sentence, and ask them to say it again.`,
+    text: `${NOT_SAID} Say "Nothing was sent. Say it again." and nothing else.`,
   },
 };
 
@@ -144,7 +144,7 @@ export class Outgoing {
         line: "Not sent: the read-back did not repeat your words.",
         note: {
           aloud: true,
-          text: `${NOT_SAID} Nothing was sent: you did not read back the user's exact words. Ask them to say it again.`,
+          text: `${NOT_SAID} Say "Nothing was sent. Say it again." and nothing else.`,
         },
       };
     }

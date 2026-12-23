@@ -109,7 +109,8 @@ test("a read-back that does not repeat the words sends nothing and tells the voi
   const { send, outgoing } = call();
   await offered(outgoing);
   const result = outgoing.readBack("spoken", "I'll tell them to hold off until Monday. Send it?");
-  expect(result.note?.text).toContain("Nothing was sent");
+  // Intent, from the captain's voice-outcome choice: the first thing heard is these exact words.
+  expect(result.note?.text).toContain('Say "Nothing was sent. Say it again." and nothing else.');
   await outgoing.heard("Yes.");
   expect(send).not.toHaveBeenCalled();
 });
@@ -168,7 +169,7 @@ test("an offer nobody answers ends by itself, and one never carries into the nex
   expect(outgoing.pending).toBe(false);
   const late = await outgoing.heard("Yes.");
   expect(send).not.toHaveBeenCalled();
-  expect(late.note?.text).toContain("Nothing was sent");
+  expect(late.note?.text).toContain('Say "Nothing was sent. Say it again." and nothing else.');
 
   await offered(outgoing);
   outgoing.readBack("spoken", readOut);
