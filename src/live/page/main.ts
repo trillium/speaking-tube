@@ -46,7 +46,7 @@ const postJson = (path: string, body: unknown) =>
 
 /** What the page's server decided about words to send, as the page shows it and the voice hears it. */
 async function applyHeard(answer: Response, from: "readback" | "heard"): Promise<void> {
-  const body = (await answer.json()) as { line?: string; note?: Told };
+  const body = (await answer.json()) as { line?: string; note?: Told; unsent?: true };
   const { line, note } = body;
   if (line) session.call?.note(line);
   if (endsAnswerWait(from, body)) session.call?.offerEnded();
@@ -59,6 +59,7 @@ async function applyHeard(answer: Response, from: "readback" | "heard"): Promise
     note?.aloud === true,
   );
   waiting = next.waiting;
+  if (from === "heard" && body.unsent) session.call?.awaitYes();
   for (const { note: told, skip } of next.tellNow) session.call?.tell(told, skip);
 }
 
@@ -67,10 +68,11 @@ let waiting: { note: Told; skip: (() => boolean) | undefined } | undefined;
 
 const outbox = new Outbox(async (text) => applyHeard(await postJson("/heard", { text }), "heard"));
 
-async function runTool(name: string, input: unknown): Promise<Done> {
+async function runTool(name: string, input: unknown, proceed: () => boolean): Promise<Done> {
   // The words a message is cut from must have reached the server first.
   if (name === "message_first_mate") {
     await outbox.settled();
+    if (!proceed()) return { answer: { ignored: "The app answers this turn." } };
     // After the wait, so a note from the words just before this offer is queued first.
     offers.started();
   }

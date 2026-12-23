@@ -32,7 +32,11 @@ export type CallOptions = {
   tools: ToolCard[];
   /** Put into the history before the person says anything. */
   example: CallItem[];
-  runTool(name: string, input: unknown): Promise<Done>;
+  /**
+   * `proceed` is asked once the person's words have reached the app, just before an offer to send
+   * them is made; false refuses it.
+   */
+  runTool(name: string, input: unknown, proceed: () => boolean): Promise<Done>;
   /** A turn of the person's ended (`onTurn`), and its words were written down some time later. */
   onTurn(): void;
   onHeard(text: string): void;
@@ -122,9 +126,19 @@ export class LiveCall implements Call {
           parameters: parameters as never,
           strict: false,
           async execute(input) {
-            if (hold.refusesTool())
-              return JSON.stringify({ ignored: "The app answers this turn." });
-            const { answer, shown } = await options.runTool(name, input);
+            const refused = JSON.stringify({ ignored: "The app answers this turn." });
+            const fromHeld = hold.fromHeldReply();
+            if (fromHeld && name !== "message_first_mate") {
+              hold.refuseTool();
+              return refused;
+            }
+            const { answer, shown } = await options.runTool(
+              name,
+              input,
+              () => !hold.refuseOffer(fromHeld),
+            );
+            if (typeof answer === "object" && answer !== null && "ignored" in answer)
+              return refused;
             if (shown) {
               transcript.note(shown);
               options.onLines(transcript.lines);
@@ -205,9 +219,12 @@ export class LiveCall implements Call {
     });
     session.on("agent_tool_start", () => quiet.set("tool", true));
     session.on("agent_tool_end", (_context, _agent, called, result) => {
-      quiet.set("tool", false);
-      if (called.name === "message_first_mate" && offersReadBack(result))
+      if (called.name === "message_first_mate" && offersReadBack(result)) {
         readBack = { generated: false };
+        // Before the quiet that lets a reply asked for earlier go out.
+        this.#hold.offerMade();
+      }
+      quiet.set("tool", false);
     });
     session.on("error", ({ error }) => {
       if (!this.#ended) options.onError(messageOf(error));
@@ -269,14 +286,22 @@ export class LiveCall implements Call {
    */
   release(told: boolean): void {
     clearTimeout(this.#holdTimer);
-    const was = this.#hold.release();
+    const was = this.#hold.release(told);
     this.#unmuteIfDue();
     if (!was || told) return;
-    this.#quiet.whenQuiet(() => this.#session.transport.sendEvent({ type: "response.create" }));
+    const wanted = this.#hold.replyStillWanted();
+    this.#quiet.whenQuiet(() => {
+      if (wanted()) this.#session.transport.sendEvent({ type: "response.create" });
+    });
   }
 
   #unmuteIfDue(): void {
     this.#audio.muted = this.#hold.silent;
+  }
+
+  /** The offer ended unsent, but a yes still gets "Nothing was sent": the next turn waits for the app. */
+  awaitYes(): void {
+    this.#hold.readBackSpoken();
   }
 
   /** An offer ended without an answer, so the next turn is not the answer to one. */

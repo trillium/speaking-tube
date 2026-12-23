@@ -61,7 +61,10 @@ test.each(["No.", "No, change it.", "Change it", "Hold on", "Yes, but make it Tu
     const { send, outgoing } = call();
     await offered(outgoing);
     outgoing.readBack("spoken", readOut);
-    expect((await outgoing.heard(answer)).line).toBe("Not sent.");
+    const heard = await outgoing.heard(answer);
+    expect(heard.line).toBe("Not sent.");
+    // Intent, from the captain's changed-message choice: the page keeps holding the next turn.
+    expect(heard.unsent).toBe(true);
     expect(outgoing.pending).toBe(false);
     // A yes now has nothing to send.
     await outgoing.heard("Yes.");
@@ -138,6 +141,7 @@ test("a send that fails is said as a failure and counted as not sent", async () 
   outgoing.readBack("spoken", readOut);
   const result = await outgoing.heard("Yes.");
   expect(result.line).toBe("Not sent: Infinitary did not answer.");
+  expect(result.unsent).toBe(true);
   expect(result.note?.text).toContain(
     'Say "Nothing was sent. Infinitary did not answer." and nothing else.',
   );
@@ -256,7 +260,7 @@ test("a plain no needs no note", async () => {
   const { outgoing } = call();
   await offered(outgoing);
   outgoing.readBack("spoken", readOut);
-  expect(await outgoing.heard("No.")).toEqual({ line: "Not sent." });
+  expect(await outgoing.heard("No.")).toEqual({ line: "Not sent.", unsent: true });
 });
 
 // A note held until the call is quiet can land after a new read-back, so it must name its own words.

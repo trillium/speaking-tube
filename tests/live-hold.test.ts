@@ -45,8 +45,9 @@ test("a tool call during the hold is refused and the reply after it is cancelled
   hold.readBackSpoken();
   hold.turnEnded();
   expect(hold.mustCancelReply()).toBe(true);
-  expect(hold.refusesTool()).toBe(true);
-  expect(hold.refusesTool()).toBe(true);
+  expect(hold.fromHeldReply()).toBe(true);
+  hold.refuseTool();
+  hold.refuseTool();
   hold.release();
   expect(hold.mustCancelReply()).toBe(true);
   expect(hold.mustCancelReply()).toBe(false);
@@ -54,8 +55,50 @@ test("a tool call during the hold is refused and the reply after it is cancelled
 
 test("a tool call with nothing held runs", () => {
   const hold = new Hold();
-  expect(hold.refusesTool()).toBe(false);
+  expect(hold.fromHeldReply()).toBe(false);
+  expect(hold.refuseOffer(false)).toBe(false);
   expect(hold.mustCancelReply()).toBe(false);
+});
+
+// Intent, from the captain's choice on the changed-message card: a changed message said right
+// after a read-back is read back at once, but an offer the cancelled reply makes after a yes is stale.
+test("an offer made while the app answered with no words of its own runs", () => {
+  const hold = new Hold();
+  hold.readBackSpoken();
+  hold.turnEnded();
+  const fromHeld = hold.fromHeldReply();
+  hold.release(false);
+  expect(hold.refuseOffer(fromHeld)).toBe(false);
+  expect(hold.mustCancelReply()).toBe(false);
+});
+
+test("an offer made after the app told the outcome of a yes is refused, once", () => {
+  const hold = new Hold();
+  hold.readBackSpoken();
+  hold.turnEnded();
+  const fromHeld = hold.fromHeldReply();
+  hold.release(true);
+  expect(hold.refuseOffer(fromHeld)).toBe(true);
+  expect(hold.mustCancelReply()).toBe(true);
+  expect(hold.mustCancelReply()).toBe(false);
+});
+
+test("what the app told in one turn does not refuse the next turn's offer", () => {
+  const hold = new Hold();
+  hold.readBackSpoken();
+  hold.turnEnded();
+  hold.release(true);
+  hold.turnEnded();
+  expect(hold.refuseOffer(true)).toBe(false);
+});
+
+test("a reply asked for before an offer was made is no longer wanted", () => {
+  const hold = new Hold();
+  const wanted = hold.replyStillWanted();
+  expect(wanted()).toBe(true);
+  hold.offerMade();
+  expect(wanted()).toBe(false);
+  expect(hold.replyStillWanted()()).toBe(true);
 });
 
 // Intent, from the captain's choice on the voice-outcome card: after a yes, the voice stays quiet

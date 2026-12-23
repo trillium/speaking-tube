@@ -44,6 +44,7 @@ const YES_FIRST =
 const NO = /^(?:no|nope|nah|cancel|change it|don't|do not|never mind)\b/i;
 const saysYes = (heard: string): boolean => YES_FIRST.test(heard.trim());
 const NOTHING_SENT: Heard = {
+  unsent: true,
   line: "Not sent.",
   note: {
     aloud: true,
@@ -63,6 +64,8 @@ export type Heard = {
   line?: string;
   /** For the voice to say. */
   note?: Told;
+  /** The offer ended without a send, so a yes that follows is still answered "nothing was sent". */
+  unsent?: true;
 };
 
 type Pending = { words: string; spoken: boolean };
@@ -165,8 +168,8 @@ export class Outgoing {
       if (saysYes(text)) return NOTHING_SENT;
       // A no needs no correction; anything else leaves the voice unsure whether the offer still stands.
       return NO.test(text.trim())
-        ? { line: "Not sent." }
-        : { line: "Not sent.", note: unsentNote(pending.words) };
+        ? { line: "Not sent.", unsent: true }
+        : { line: "Not sent.", note: unsentNote(pending.words), unsent: true };
     }
     try {
       await this.#send(pending.words);
@@ -176,6 +179,7 @@ export class Outgoing {
       const why = error instanceof Error ? error.message : "It failed.";
       return {
         line: `Not sent: ${why}`,
+        unsent: true,
         note: {
           aloud: true,
           text: `${NOT_SAID} Say "Nothing was sent. ${why}" and nothing else.`,
