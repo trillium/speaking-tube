@@ -2,7 +2,7 @@ import type { Setup } from "../server.ts";
 import type { Done } from "../tools.ts";
 import type { Told } from "../updates.ts";
 import { LiveCall } from "./call.ts";
-import { endsAnswerWait, Offers } from "./offers.ts";
+import { afterAnswer, endsAnswerWait, Offers } from "./offers.ts";
 import { Outbox } from "./outbox.ts";
 import { LiveSession } from "./session.ts";
 import type { Line } from "./transcript.ts";
@@ -52,10 +52,17 @@ async function applyHeard(answer: Response, from: "readback" | "heard"): Promise
   if (endsAnswerWait(from, body)) session.call?.offerEnded();
   // First, so the voice answers the person before it is told of a note about the offer.
   session.call?.release(note?.aloud === true);
-  if (note) session.call?.tell(note, note.unsent ? offers.replacedSince() : undefined);
+  const next = afterAnswer(
+    from,
+    note && { note, skip: note.unsent ? offers.replacedSince() : undefined },
+    waiting,
+  );
+  waiting = next.waiting;
+  for (const { note: told, skip } of next.tellNow) session.call?.tell(told, skip);
 }
 
 const offers = new Offers();
+let waiting: { note: Told; skip: (() => boolean) | undefined } | undefined;
 
 const outbox = new Outbox(async (text) => applyHeard(await postJson("/heard", { text }), "heard"));
 
@@ -97,6 +104,7 @@ let wanted = false;
 
 async function hangUp(why: string): Promise<void> {
   wanted = false;
+  waiting = undefined;
   await session.stop();
   await postJson("/hangup", {}).catch(console.error);
   show(why, false);

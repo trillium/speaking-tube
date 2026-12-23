@@ -14,6 +14,23 @@ export function endsAnswerWait(
  * has replaced is dropped: said again at once, the same words would make the note read as being
  * about the offer that really waits for its yes.
  */
+/**
+ * What to tell the voice once the server has answered. A cut read-back's note arrives while the
+ * person is still talking: queued then, it would sit ahead of the voice's answer to the turn that
+ * cut it, so it waits for the next answer and is told after the voice has been released.
+ */
+export function afterAnswer<T>(
+  from: "readback" | "heard",
+  note: T | undefined,
+  waiting: T | undefined,
+): { tellNow: T[]; waiting: T | undefined } {
+  if (from === "readback") return { tellNow: [], waiting: note ?? waiting };
+  return {
+    tellNow: [note, waiting].filter((item): item is T => item !== undefined),
+    waiting: undefined,
+  };
+}
+
 export class Offers {
   #started = 0;
 

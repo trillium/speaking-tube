@@ -1,6 +1,6 @@
 import { expect, test } from "vitest";
 import { Hold } from "../src/live/page/hold.ts";
-import { endsAnswerWait } from "../src/live/page/offers.ts";
+import { afterAnswer, endsAnswerWait } from "../src/live/page/offers.ts";
 
 // Intent, from the captain's choice on the review: after a whole read-back, the voice does not
 // answer the person's reply itself, so the app's "Sent." or "Nothing was sent." is said first.
@@ -89,4 +89,19 @@ test("a cut read-back's own answer does not end the wait for the yes that follow
 test("the answer to the person's own words ends the wait", () => {
   expect(endsAnswerWait("heard", { line: "Not sent." })).toBe(true);
   expect(endsAnswerWait("heard", {})).toBe(false);
+});
+
+// Intent, from the review: a cut read-back's note must not queue ahead of the voice's answer to the
+// turn that cut it, so it is told only after the next answer.
+test("a cut read-back's note waits for the next answer and is told after it", () => {
+  const first = afterAnswer("readback", "not sent", undefined);
+  expect(first).toEqual({ tellNow: [], waiting: "not sent" });
+  expect(afterAnswer("heard", undefined, first.waiting)).toEqual({
+    tellNow: ["not sent"],
+    waiting: undefined,
+  });
+  expect(afterAnswer("heard", "spoken note", first.waiting).tellNow).toEqual([
+    "spoken note",
+    "not sent",
+  ]);
 });
