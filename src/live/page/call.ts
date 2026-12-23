@@ -179,8 +179,6 @@ export class LiveCall implements Call {
     /** The reply whose words came last, and one the person talked over. */
     let reply: string | undefined;
     let cut: string | undefined;
-    /** A reply the hold cancelled: its first words may already be on the page. */
-    let cancelled = false;
     /** The reply that reads back words to send: it must be said whole, holding the words, with nobody talking over it. */
     let readBack:
       | { item?: string; generated: boolean; timer?: ReturnType<typeof setTimeout> }
@@ -211,19 +209,12 @@ export class LiveCall implements Call {
       if (called.name === "message_first_mate" && offersReadBack(result))
         readBack = { generated: false };
     });
-    // A reply cancelled before any sound has no copy on the speech server to retrieve.
     session.on("error", ({ error }) => {
-      const text = messageOf(error);
-      if (!this.#ended && !/no conversation item/i.test(text)) options.onError(text);
+      if (!this.#ended) options.onError(messageOf(error));
     });
     session.on("transport_event", (event) => {
       const { type } = event;
-      // A reply the hold cancelled shows only what a retrieve says was heard, never its text.
-      const hidden =
-        cancelled &&
-        (type === "response.output_audio_transcript.delta" ||
-          type === "response.output_audio_transcript.done");
-      if (!hidden && transcript.add(event)) options.onLines(transcript.lines);
+      if (transcript.add(event)) options.onLines(transcript.lines);
       if (type === "response.output_audio_transcript.delta") {
         reply = event.item_id;
         if (readBack && readBack.item === undefined) readBack.item = event.item_id;
@@ -242,7 +233,7 @@ export class LiveCall implements Call {
       if (type === "input_audio_buffer.speech_started") {
         if (readBack) endReadBack(endOfReadBack(readBack, playing));
         quiet.set("person", true);
-        if (playing) cut = reply;
+        if (playing && !this.#hold.silent) cut = reply;
       }
       if (type === "input_audio_buffer.speech_stopped") quiet.set("person", false);
       // The whole reply was written before it was said. By the end of the person's turn the speech
@@ -254,17 +245,14 @@ export class LiveCall implements Call {
       if (type === "response.created") {
         quiet.set("reply", true);
         if (this.#hold.mustCancelReply()) {
-          cancelled = true;
+          transcript.hideReplies = true;
           options.audio.muted = true;
           session.transport.sendEvent({ type: "response.cancel" });
         }
       }
       if (type === "response.done") {
         quiet.set("reply", false);
-        if (cancelled && reply) {
-          session.transport.sendEvent({ type: "conversation.item.retrieve", item_id: reply });
-        }
-        cancelled = false;
+        transcript.hideReplies = false;
         this.#hold.replyDone();
         this.#unmuteIfDue();
         if (readBack?.item !== undefined) {
@@ -315,6 +303,8 @@ export class LiveCall implements Call {
     this.#quiet.clear();
     clearTimeout(this.#holdTimer);
     this.#stopWatching();
+    // One audio element serves every call: a mute left from the hold would silence the next one.
+    this.#audio.muted = false;
     this.#session.close();
     for (const track of this.#microphone.getTracks()) track.stop();
   }

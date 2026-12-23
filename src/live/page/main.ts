@@ -2,7 +2,7 @@ import type { Setup } from "../server.ts";
 import type { Done } from "../tools.ts";
 import type { Told } from "../updates.ts";
 import { LiveCall } from "./call.ts";
-import { Offers } from "./offers.ts";
+import { endsAnswerWait, Offers } from "./offers.ts";
 import { Outbox } from "./outbox.ts";
 import { LiveSession } from "./session.ts";
 import type { Line } from "./transcript.ts";
@@ -45,10 +45,11 @@ const postJson = (path: string, body: unknown) =>
   });
 
 /** What the page's server decided about words to send, as the page shows it and the voice hears it. */
-async function applyHeard(answer: Response): Promise<void> {
-  const { line, note } = (await answer.json()) as { line?: string; note?: Told };
+async function applyHeard(answer: Response, from: "readback" | "heard"): Promise<void> {
+  const body = (await answer.json()) as { line?: string; note?: Told };
+  const { line, note } = body;
   if (line) session.call?.note(line);
-  if (line || note) session.call?.offerEnded();
+  if (endsAnswerWait(from, body)) session.call?.offerEnded();
   // First, so the voice answers the person before it is told of a note about the offer.
   session.call?.release(note?.aloud === true);
   if (note) session.call?.tell(note, note.unsent ? offers.replacedSince() : undefined);
@@ -56,7 +57,7 @@ async function applyHeard(answer: Response): Promise<void> {
 
 const offers = new Offers();
 
-const outbox = new Outbox(async (text) => applyHeard(await postJson("/heard", { text })));
+const outbox = new Outbox(async (text) => applyHeard(await postJson("/heard", { text }), "heard"));
 
 async function runTool(name: string, input: unknown): Promise<Done> {
   // The words a message is cut from must have reached the server first.
@@ -80,7 +81,8 @@ const session = new LiveSession(async (signal) =>
       runTool,
       onTurn: () => outbox.turn(),
       onHeard: (text) => outbox.written(text),
-      onReadBack: async (status, said) => applyHeard(await postJson("/readback", { status, said })),
+      onReadBack: async (status, said) =>
+        applyHeard(await postJson("/readback", { status, said }), "readback"),
       audio,
       onLines: showLines,
       onSpeaking: (speaking) => show(speaking ? "Speaking" : "Listening", true),

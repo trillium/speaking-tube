@@ -93,15 +93,27 @@ test("a reply the person talked over keeps only the words that were heard", () =
   expect(transcript.lines).toEqual([{ who: "voice", text: "Once upon a time" }]);
 });
 
-// Intent, from the review: a reply the hold cancelled is never shown from its own text; the page
-// puts back only the words the speech server's copy says were heard.
-test("a retrieved reply with no line yet shows its heard words, and a retrieved person's item shows nothing", () => {
+// Intent, from the review: a reply the hold cancels is never played, so the page shows no line of it.
+test("a reply the hold cancels leaves no line", () => {
   const transcript = new Transcript();
-  const item = (role: string, text: string) => ({
-    type: "conversation.item.retrieved",
-    item: { id: "x", type: "message", role, content: [{ type: "output_audio", transcript: text }] },
-  });
-  expect(transcript.add(item("user", "hold the release"))).toBe(false);
-  expect(transcript.add(item("assistant", "I've sent"))).toBe(true);
-  expect(transcript.lines).toEqual([{ who: "voice", text: "I've sent" }]);
+  transcript.hideReplies = true;
+  expect(
+    transcript.add({
+      type: "response.output_audio_transcript.delta",
+      item_id: "r",
+      delta: "Sent!",
+    }),
+  ).toBe(false);
+  expect(
+    transcript.add({
+      type: "response.output_audio_transcript.done",
+      item_id: "r",
+      transcript: "Sent!",
+    }),
+  ).toBe(false);
+  expect(transcript.lines).toEqual([]);
+  transcript.hideReplies = false;
+  expect(
+    transcript.add({ type: "response.output_audio_transcript.delta", item_id: "s", delta: "Hi" }),
+  ).toBe(true);
 });

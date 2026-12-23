@@ -1,5 +1,5 @@
 /**
- * Keeps the voice from answering, by itself, the person's turn right after a whole read-back. The
+ * Keeps the voice from answering, by itself, the person's turn right after a read-back, whole or cut. The
  * app decides what a yes does; a voice that answers first sometimes says a message went when
  * nothing was sent. The turn is still heard and passed to the app, and once the app has decided,
  * the voice speaks the app's own words, or answers the turn itself when the app had none.

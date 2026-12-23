@@ -1,5 +1,6 @@
 import { expect, test } from "vitest";
 import { Hold } from "../src/live/page/hold.ts";
+import { endsAnswerWait } from "../src/live/page/offers.ts";
 
 // Intent, from the captain's choice on the review: after a whole read-back, the voice does not
 // answer the person's reply itself, so the app's "Sent." or "Nothing was sent." is said first.
@@ -73,10 +74,19 @@ test("the page is silent from the turn that answers a read-back until the cancel
   expect(hold.silent).toBe(false);
 });
 
-// Intent, from the review: a yes said over a read-back's end cuts it, and its reply is held too.
-test("a cut read-back is answered by the app first, like a whole one", () => {
+// Intent, from the review: a yes said over a read-back's end cuts it, and the voice's reply to it is
+// held. The page's order is: the read-back is cut, the server answers /readback at once with a line
+// and a note, and only later does the person's turn end.
+test("a cut read-back's own answer does not end the wait for the yes that follows", () => {
   const hold = new Hold();
   hold.readBackSpoken();
+  const answer = { line: "Not sent.", note: {} };
+  if (endsAnswerWait("readback", answer)) hold.offerEnded();
   hold.turnEnded();
   expect(hold.mustCancelReply()).toBe(true);
+});
+
+test("the answer to the person's own words ends the wait", () => {
+  expect(endsAnswerWait("heard", { line: "Not sent." })).toBe(true);
+  expect(endsAnswerWait("heard", {})).toBe(false);
 });
