@@ -160,7 +160,11 @@ export class Outgoing {
   async heard(text: string): Promise<Heard> {
     const pending = this.#pending;
     this.#lastHeard = text;
-    if (!pending) return this.#unsent && saysYes(text) ? NOTHING_SENT : {};
+    if (!pending) {
+      if (!this.#unsent) return {};
+      // Still unsent: a yes said after other words, such as "Wait", must also get "Nothing was sent" first.
+      return saysYes(text) ? NOTHING_SENT : { unsent: true };
+    }
     // Whatever comes next ends the offer. Only a yes after a whole read-back sends it.
     const sends = pending.spoken && isYes(text);
     this.#clear(!sends);

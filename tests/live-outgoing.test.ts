@@ -221,7 +221,8 @@ test("after a cut read-back, 'wait' then 'yes' is still told nothing was sent", 
   await offered(outgoing);
   const cut = outgoing.readBack("cut", "I'll send: hold the");
   expect(cut.note).toMatchObject({ aloud: false, text: expect.stringContaining("not sent") });
-  expect(await outgoing.heard("Wait.")).toEqual({});
+  // The page holds the turn that carries the yes, so the answer to "Wait." says a yes still waits.
+  expect(await outgoing.heard("Wait.")).toEqual({ unsent: true });
   expect(await outgoing.heard("Yes.")).toMatchObject({
     note: { aloud: true, text: expect.stringContaining("Nothing was sent") },
   });
