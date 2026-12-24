@@ -49,7 +49,7 @@ test("it reads the words back, and sends them word for word only after a spoken 
   expect(outgoing.readBack("spoken", readOut)).toEqual({});
   expect(send).not.toHaveBeenCalled();
   const done = await outgoing.heard("Yes.");
-  expect(send.mock.calls).toEqual([[words]]);
+  expect(send.mock.calls).toEqual([[words, { to: "first-mate" }]]);
   expect(done.line).toBe(`Sent to the first mate: ${words}`);
   expect(outgoing.counts).toEqual({ readBacks: 1, sends: 1 });
   expect(outgoing.pending).toBe(false);
@@ -87,7 +87,7 @@ test("after a no, the words said again are what goes", async () => {
   });
   outgoing.readBack("spoken", "I'll send: hold the release until Tuesday. Send it?");
   await outgoing.heard("Yes");
-  expect(send.mock.calls).toEqual([["hold the release until Tuesday"]]);
+  expect(send.mock.calls).toEqual([["hold the release until Tuesday", { to: "first-mate" }]]);
 });
 
 test("a read-back that was cut off sends nothing, even when a yes follows", async () => {

@@ -7,8 +7,9 @@ import { dirname, join } from "node:path";
 import { text as text_ } from "node:stream/consumers";
 import { fileURLToPath } from "node:url";
 import { z } from "zod";
+import { type Desk, Sessions, type SessionTurn } from "./desk.ts";
 import { type CallItem, exampleFor, instructionsFor } from "./instructions.ts";
-import { type Counts, Outgoing } from "./outgoing.ts";
+import { type Counts, Outgoing, type Target } from "./outgoing.ts";
 import { NewReplies, type Reply, recentReplies } from "./replies.ts";
 import type { Summarize } from "./summaries.ts";
 import {
@@ -24,6 +25,8 @@ import {
 import { type Speaks, tell, type Update } from "./updates.ts";
 
 const CARDS_EVERY_MS = 3000;
+/** How long one look at the voice desk may wait for news. */
+const DESK_WAIT_S = 25;
 /** After an offer ends, so that what it leaves to say is said before the updates it held back. */
 const RELEASE_HELD_MS = 1000;
 const heardSchema = z.object({ text: z.string() });
@@ -41,6 +44,8 @@ export type LiveOptions = {
   speaks?: Speaks;
   /** Writes the short spoken summaries. Without it the voice sums up a title itself. */
   summarize?: Summarize;
+  /** The voice desk. With it, a session's finished turn is said on the call and the answer goes back. */
+  desk?: Desk;
 };
 
 /** What the page starts each call with. */
@@ -56,7 +61,7 @@ export type Live = {
 
 /** Serves the call page to this computer only, and stands between it, the voice and Infinitary. */
 export async function serveLive(options: LiveOptions): Promise<Live> {
-  const { window, speech, port = 0, speaks, summarize } = options;
+  const { window, speech, port = 0, speaks, summarize, desk } = options;
   const listeners = new Set<ServerResponse>();
   let summaries = 0;
   /** Nobody is told of cards and replies, nor are they summarized, unless a call is open. */
@@ -69,8 +74,9 @@ export async function serveLive(options: LiveOptions): Promise<Live> {
     for (const listener of listeners) listener.write(line);
   };
   const update = (news: Update) => (outgoing.pending ? held.push(news) : push(news));
+  const sessions = desk && new Sessions(desk);
   const outgoing: Outgoing = new Outgoing(
-    (words) => window.converse(words),
+    (words, target) => deliver(window, sessions, words, target),
     () => setTimeout(() => !outgoing.pending && held.splice(0).forEach(push), RELEASE_HELD_MS),
     (note) => {
       const line = `data: ${JSON.stringify(note)}\n\n`;
@@ -105,7 +111,7 @@ export async function serveLive(options: LiveOptions): Promise<Live> {
         return send(
           200,
           "application/json",
-          JSON.stringify(await runTool(window, outgoing, name, input)),
+          JSON.stringify(await runTool(window, outgoing, sessions, name, input)),
         );
       }
       if (pathname === "/hangup" && type === "application/json") {
@@ -188,6 +194,20 @@ export async function serveLive(options: LiveOptions): Promise<Live> {
         }
       }).catch(console.error),
   );
+  const stopDesk =
+    desk && sessions
+      ? watchDesk(
+          desk,
+          sessions,
+          () => inCall,
+          (turn) =>
+            update({
+              kind: "session",
+              title: `${turn.speaker} is waiting for you`,
+              summary: `The ${turn.speaker} session says: ${turn.summary}`,
+            }),
+        )
+      : () => {};
   return {
     address: `http://127.0.0.1:${(server.address() as AddressInfo).port}`,
     update,
@@ -195,6 +215,7 @@ export async function serveLive(options: LiveOptions): Promise<Live> {
     async close() {
       stopCards();
       stopReplies();
+      stopDesk();
       server.closeAllConnections();
       server.close();
       await once(server, "close");
@@ -202,17 +223,32 @@ export async function serveLive(options: LiveOptions): Promise<Live> {
   };
 }
 
+/** Words go to the first mate through the window's door, or to the session whose turn was read back. */
+async function deliver(
+  window: Window,
+  sessions: Sessions | undefined,
+  words: string,
+  target: Target,
+): Promise<void> {
+  if (target.to === "first-mate") return window.converse(words);
+  if (!sessions || !(await sessions.answer(target.turn, words)))
+    throw new Error(
+      "The session had stopped waiting, so it never got your words. They are in the desk's inbox.",
+    );
+}
+
 /** A failure goes back to the voice as words, so it can say what went wrong. */
 async function runTool(
   window: Window,
   outgoing: Outgoing,
+  sessions: Sessions | undefined,
   name: string,
   input: unknown,
 ): Promise<Done> {
   try {
     const tool = tools.find((each) => each.name === name);
     if (!tool) throw new Error(`There is no tool named ${name}.`);
-    return await tool.run(window, input, outgoing);
+    return await tool.run(window, input, outgoing, sessions);
   } catch (error) {
     return { answer: { error: error instanceof Error ? error.message : "It failed." } };
   }
@@ -254,6 +290,46 @@ function watchReplies(window: Window, onReply: (reply: Reply) => void): () => vo
       console.error("Could not read the first mate's replies:", error);
     }
     if (!stopped) timer = setTimeout(look, CARDS_EVERY_MS);
+  };
+  void look();
+  return () => {
+    stopped = true;
+    clearTimeout(timer);
+  };
+}
+
+/**
+ * Hands each turn the voice desk holds to the call, once, while a call is open. A turn that comes
+ * while nobody is on a call stays with the desk, and is handed over when the next call starts.
+ */
+function watchDesk(
+  desk: Desk,
+  sessions: Sessions,
+  inCall: () => boolean,
+  speak: (turn: SessionTurn) => void,
+): () => void {
+  const told = new Set<string>();
+  let timer: ReturnType<typeof setTimeout>;
+  let stopped = false;
+  let failing = false;
+  let rev: number | undefined;
+  /** A turn waits for a call: look without waiting for news, since a call may open at any moment. */
+  let unspoken = false;
+  const look = async () => {
+    try {
+      const wait = rev === undefined || unspoken;
+      const state = await desk.state(wait ? undefined : rev, wait ? 0 : DESK_WAIT_S);
+      if (stopped) return;
+      rev = state.rev;
+      failing = false;
+      unspoken = await sessions.look(state, told, inCall, speak);
+    } catch (error) {
+      if (!failing) console.error("Could not read the voice desk:", error);
+      failing = true;
+      unspoken = true;
+    }
+    // Short waits only while something needs a look; the desk wakes a long wait itself.
+    if (!stopped) timer = setTimeout(look, unspoken ? CARDS_EVERY_MS : 0);
   };
   void look();
   return () => {

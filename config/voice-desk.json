@@ -1,0 +1,10 @@
+{
+  "summary": {
+    "provider": "openai",
+    "model": "qwen4:35b-a3b-q4_K_M",
+    "base_url": "http://127.0.0.1:11434/v1",
+    "max_words": 40,
+    "timeout_s": 30,
+    "extra_body": { "reasoning_effort": "none" }
+  }
+}

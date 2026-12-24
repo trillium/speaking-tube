@@ -20,6 +20,7 @@ import { Quiet } from "./quiet.ts";
 import { endOfReadBack } from "./readback.ts";
 import type { Call } from "./session.ts";
 import { type Line, Transcript } from "./transcript.ts";
+import { offersWords } from "./words.ts";
 
 /** How long the voice is held for the app's verdict before it answers the turn itself. */
 const HOLD_MS = 4000;
@@ -128,7 +129,7 @@ export class LiveCall implements Call {
           async execute(input) {
             const refused = JSON.stringify({ ignored: "The app answers this turn." });
             const fromHeld = hold.fromHeldReply();
-            if (fromHeld && name !== "message_first_mate") {
+            if (fromHeld && !offersWords(name)) {
               hold.refuseTool();
               return refused;
             }
@@ -217,7 +218,7 @@ export class LiveCall implements Call {
     });
     session.on("agent_tool_start", () => quiet.set("tool", true));
     session.on("agent_tool_end", (_context, _agent, called, result) => {
-      if (called.name === "message_first_mate" && offersReadBack(result)) {
+      if (offersWords(called.name) && offersReadBack(result)) {
         readBack = { generated: false };
       }
       quiet.set("tool", false);
