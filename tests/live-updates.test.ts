@@ -92,3 +92,28 @@ test("a reply the person talked over keeps only the words that were heard", () =
   expect(transcript.add(heard)).toBe(true);
   expect(transcript.lines).toEqual([{ who: "voice", text: "Once upon a time" }]);
 });
+
+// Intent, from the review: a reply the hold cancels is never played, so the page shows no line of it.
+test("a reply the hold cancels leaves no line", () => {
+  const transcript = new Transcript();
+  transcript.hideReplies = true;
+  expect(
+    transcript.add({
+      type: "response.output_audio_transcript.delta",
+      item_id: "r",
+      delta: "Sent!",
+    }),
+  ).toBe(false);
+  expect(
+    transcript.add({
+      type: "response.output_audio_transcript.done",
+      item_id: "r",
+      transcript: "Sent!",
+    }),
+  ).toBe(false);
+  expect(transcript.lines).toEqual([]);
+  transcript.hideReplies = false;
+  expect(
+    transcript.add({ type: "response.output_audio_transcript.delta", item_id: "s", delta: "Hi" }),
+  ).toBe(true);
+});

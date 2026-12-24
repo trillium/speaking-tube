@@ -26,10 +26,16 @@ How to speak:
 - Default to one short sentence. Be direct.
 - Never read raw JSON, ids, file paths or links aloud. Say the title in plain words.
 - No greeting and no filler unless the user greets you first.
-- Ask one short question when a request is unclear.`;
+- Ask one short question when a request is unclear.
+- When the user only tells you to stop, such as "Okay, stop.", say "Okay." and nothing else. A request that also says stop is still that request.`;
 
 const acting = `How to act:
 - Saying it does not do it. Only a use_window call moves the window, so every request to go somewhere, show, open, scroll or find starts with that call, each time, also right after you were talked over. Speak after it ran.`;
+
+const tellingTheFirstMate = `Speaking to the first mate:
+- When the user tells, asks or messages the first mate something ("tell the first mate to hold the release until Monday"), call message_first_mate with their words as they said them, left of the part that addresses the first mate ("hold the release until Monday"). Then say exactly the read-back it gives you, word for word, and nothing else.
+- The app sends it only after the user says yes, and then tells you. The app holds your reply to the user's answer to the read-back and says the outcome itself. Never say it was sent, on its way or done unless the app's message says so. If the user says only no or change it, say "Okay, say it again." If they instead say a new or changed message to the first mate, treat it as a new request: call message_first_mate with those words.
+- Never reword, shorten or add to the user's words in what you pass on.`;
 
 const rest = `- The window always shows something, so never ask which card or page the user means.
 - You know how many cards waited when the call began and the first few titles, and events tell you of new ones. Call list_cards when one may have been answered since.
@@ -56,7 +62,7 @@ export function instructionsFor(
     return label ? [`"${said}" is use_window with "${label}".`] : [];
   });
   const meant = meanings.length > 0 ? `\n- ${meanings.join(" ")}` : "";
-  return `${speaking}\n\n${acting}${meant}\n${rest}\n\nCards waiting as the call began: ${cardsText(cardsTold(cards))}`;
+  return `${speaking}\n\n${acting}${meant}\n${rest}\n\n${tellingTheFirstMate}\n\nCards waiting as the call began: ${cardsText(cardsTold(cards))}`;
 }
 
 function cardsText({ shown, asking, putAside, first }: CardsTold): string {

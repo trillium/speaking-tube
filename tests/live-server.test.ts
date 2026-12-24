@@ -4,10 +4,13 @@ import type { AddressInfo } from "node:net";
 import { text } from "node:stream/consumers";
 import { afterAll, beforeAll, expect, test, vi } from "vitest";
 import { instructionsFor } from "../src/live/instructions.ts";
+import { Outgoing } from "../src/live/outgoing.ts";
 import { type Live, serveLive } from "../src/live/server.ts";
 import { tools } from "../src/live/tools.ts";
 
-const cards = [{ id: "c1", title: "Pick a name", actions: [{ id: "a" }] }];
+const cards: { id: string; title: string; actions: { label: string }[]; body?: string }[] = [
+  { id: "c1", title: "Pick a name", actions: [{ label: "Use Maple" }] },
+];
 /** The commands Infinitary's window gives for pressing a card's buttons, in its own words. */
 const pressCard = [
   { id: "cards.choice-1", label: "Press the recommended choice" },
@@ -18,6 +21,7 @@ const pressCard = [
   { id: "cards.decline", label: "End the card with none of its choices" },
 ];
 const run = vi.fn(async (_command: string) => ({ ran: true, message: "ran" }));
+const converse = vi.fn(async (_words: string) => {});
 const offers: string[] = [];
 
 /** Answers a call as the speech server does. */
@@ -33,7 +37,8 @@ beforeAll(async () => {
   live = await serveLive({
     speech: `http://127.0.0.1:${(speech.address() as AddressInfo).port}`,
     window: {
-      invoke: async () => cards,
+      invoke: async (channel) => (channel === "inf:cards:list" ? cards : { rounds: [] }),
+      converse,
       commands: async () => [
         { id: "cards.next", label: "Next card" },
         { id: "cards.sound", label: "Play the sound", refusal: "There is none" },
@@ -74,17 +79,26 @@ test("a call is passed to the speech server and its answer passed back", async (
 test("a call starts with the waiting cards and the window's commands by name", async () => {
   const { instructions, tools } = await (await fetch(`${live.address}/setup`)).json();
   expect(instructions).toContain('"Pick a name" (asks for a choice)');
-  expect(tools[1].parameters.properties.command.enum).toEqual([
-    "Next card",
-    "Play the sound",
-    "Backlog",
-  ]);
+  expect(
+    tools.find((each: { name: string }) => each.name === "use_window").parameters.properties.command
+      .enum,
+  ).toEqual(["Next card", "Play the sound", "Backlog"]);
 });
 
 // Infinitary's window names about half its commands otherwise than speaking-tube's action list.
 test("the voice is taught with the names this window gives its commands", async () => {
   const { instructions, example } = await (await fetch(`${live.address}/setup`)).json();
   expect(instructions).toContain('"go to the next card" is use_window with "Next card".');
+  // Intent, from the captain: a voice that clearly takes his words back, so it says nothing of a
+  // send until the app reports one.
+  // Intent, from review: a person who says stop gets a stop, not the card's ask again.
+  expect(instructions).toContain(
+    'When the user only tells you to stop, such as "Okay, stop.", say "Okay." and nothing else.',
+  );
+  expect(instructions).toContain("A request that also says stop is still that request.");
+  expect(instructions).toContain("holds your reply to the user's answer");
+  // Intent, from the live proof: a changed message after a read-back is a new request, not "say it again".
+  expect(instructions).toContain("treat it as a new request: call message_first_mate");
   // The window here has no task board, so the voice is not taught a name for it.
   expect(instructions).not.toContain("open the board");
   const calls = example.filter(({ type }: { type: string }) => type === "function_call");
@@ -120,7 +134,8 @@ test("the voice sees the cards, runs a command, and hears why one is refused", a
 // stray sound must never answer a card, such as one asking to merge.
 test("the voice cannot press a card's buttons, so only the person answers a card", async () => {
   const { tools } = await (await fetch(`${live.address}/setup`)).json();
-  const offered: string[] = tools[1].parameters.properties.command.enum;
+  const offered: string[] = tools.find((each: { name: string }) => each.name === "use_window")
+    .parameters.properties.command.enum;
   expect(offered.filter((label) => pressCard.some((press) => press.label === label))).toEqual([]);
   const before = run.mock.calls.length;
   for (const { label } of pressCard)
@@ -152,7 +167,11 @@ test("a long backlog reaches the voice as counts and the first titles the window
   ];
   const aside = ["Rename the garden repo", "Old: try the dark theme", "Pick a font for the menu"];
   const backlog = [
-    ...shown.map((title, i) => ({ id: `s${i}`, title, actions: i % 2 === 0 ? [{ id: "a" }] : [] })),
+    ...shown.map((title, i) => ({
+      id: `s${i}`,
+      title,
+      actions: i % 2 === 0 ? [{ label: "Yes" }] : [],
+    })),
     ...aside.map((title, i) => ({ id: `a${i}`, title, actions: [], minimized: true })),
   ];
   const instructions = instructionsFor(backlog, []);
@@ -164,8 +183,8 @@ test("a long backlog reaches the voice as counts and the first titles the window
   expect(instructions).not.toContain("Rename the garden repo");
 
   const listCards = tools.find(({ name }) => name === "list_cards");
-  const window = { invoke: async () => backlog, commands: async () => [], run };
-  const { answer } = (await listCards?.run(window, {})) ?? {};
+  const window = { invoke: async () => backlog, commands: async () => [], run, converse };
+  const { answer } = (await listCards?.run(window, {}, new Outgoing(converse))) ?? {};
   expect(answer).toMatchObject({ shown: 14, asking: 7, putAside: 3 });
   expect(answer).toHaveProperty("first.length", 10);
   expect(answer).toHaveProperty("first.0", {
@@ -190,6 +209,7 @@ test("a page from elsewhere cannot use the tools", async () => {
 });
 
 test("a card that arrives during a call reaches the voice, and those already there do not", async () => {
+  await fetch(`${live.address}/setup`);
   const updates = await fetch(`${live.address}/updates`);
   const reader = updates.body?.pipeThrough(new TextDecoderStream()).getReader();
   expect((await reader?.read())?.value).toBe(":\n\n");

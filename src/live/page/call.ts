@@ -15,16 +15,33 @@ import {
 import type { CallItem } from "../instructions.ts";
 import type { Done, ToolCard } from "../tools.ts";
 import type { Told } from "../updates.ts";
+import { Hold } from "./hold.ts";
 import { Quiet } from "./quiet.ts";
+import { endOfReadBack } from "./readback.ts";
 import type { Call } from "./session.ts";
 import { type Line, Transcript } from "./transcript.ts";
+
+/** How long the voice is held for the app's verdict before it answers the turn itself. */
+const HOLD_MS = 4000;
+
+/** Sound that must stay away from the end of a read-back before it counts as heard whole. */
+const READ_BACK_QUIET_MS = 700;
 
 export type CallOptions = {
   instructions: string;
   tools: ToolCard[];
   /** Put into the history before the person says anything. */
   example: CallItem[];
-  runTool(name: string, input: unknown): Promise<Done>;
+  /**
+   * `proceed` is asked once the person's words have reached the app, or the wait for them ran out,
+   * just before an offer to send words is made; false refuses it.
+   */
+  runTool(name: string, input: unknown, proceed: () => boolean): Promise<Done>;
+  /** A turn of the person's ended (`onTurn`), and its words were written down some time later. */
+  onTurn(): void;
+  onHeard(text: string): void;
+  /** How the read-back of words to send went: said whole, or cut off. `said` is its words. */
+  onReadBack(status: "spoken" | "cut", said: string): void;
   audio: HTMLAudioElement;
   onLines(lines: Line[]): void;
   onSpeaking(speaking: boolean): void;
@@ -73,17 +90,32 @@ export class LiveCall implements Call {
   readonly #session: RealtimeSession;
   readonly #microphone: MediaStream;
   readonly #quiet = new Quiet();
+  readonly #hold: Hold;
+  #audio!: HTMLAudioElement;
+  #holdTimer: ReturnType<typeof setTimeout> | undefined;
+  readonly #transcript: Transcript;
+  readonly #onLines: (lines: Line[]) => void;
   #stopWatching: () => void = () => {};
   #ended = false;
 
-  private constructor(session: RealtimeSession, microphone: MediaStream) {
+  private constructor(
+    session: RealtimeSession,
+    microphone: MediaStream,
+    transcript: Transcript,
+    onLines: (lines: Line[]) => void,
+    hold: Hold,
+  ) {
+    this.#hold = hold;
     this.#session = session;
     this.#microphone = microphone;
+    this.#transcript = transcript;
+    this.#onLines = onLines;
   }
 
   static async open(options: CallOptions, signal: AbortSignal): Promise<LiveCall> {
     const microphone = await openMicrophone();
     const transcript = new Transcript();
+    const hold = new Hold();
     const agent = new RealtimeAgent({
       name: "Infinitary",
       instructions: options.instructions,
@@ -94,7 +126,17 @@ export class LiveCall implements Call {
           parameters: parameters as never,
           strict: false,
           async execute(input) {
-            const { answer, shown } = await options.runTool(name, input);
+            const refused = JSON.stringify({ ignored: "The app answers this turn." });
+            const fromHeld = hold.fromHeldReply();
+            if (fromHeld && name !== "message_first_mate") {
+              hold.refuseTool();
+              return refused;
+            }
+            const { answer, shown } = await options.runTool(name, input, () =>
+              hold.offerAsked(fromHeld),
+            );
+            if (typeof answer === "object" && answer !== null && "ignored" in answer)
+              return refused;
             if (shown) {
               transcript.note(shown);
               options.onLines(transcript.lines);
@@ -121,7 +163,8 @@ export class LiveCall implements Call {
       },
       tracingDisabled: true,
     });
-    const call = new LiveCall(session, microphone);
+    const call = new LiveCall(session, microphone, transcript, options.onLines, hold);
+    call.#audio = options.audio;
     call.#listen(options, transcript);
     const giveUp = () => call.end();
     signal.addEventListener("abort", giveUp, { once: true });
@@ -148,23 +191,62 @@ export class LiveCall implements Call {
     /** The reply whose words came last, and one the person talked over. */
     let reply: string | undefined;
     let cut: string | undefined;
+    /** The reply that reads back words to send: it must be said whole, holding the words, with nobody talking over it. */
+    let readBack:
+      | { item?: string; generated: boolean; timer?: ReturnType<typeof setTimeout> }
+      | undefined;
+    const endReadBack = (status: "spoken" | "cut") => {
+      if (!readBack) return;
+      clearTimeout(readBack.timer);
+      const said = transcript.textOf(readBack.item ?? "");
+      readBack = undefined;
+      this.#hold.readBackSpoken();
+      options.onReadBack(status, said);
+    };
+    const settleReadBack = () => {
+      if (!readBack?.generated || playing) return;
+      clearTimeout(readBack.timer);
+      readBack.timer = setTimeout(() => endReadBack("spoken"), READ_BACK_QUIET_MS);
+    };
     this.#stopWatching = watchPlayback(options.audio, (now) => {
       playing = now;
+      if (now && readBack) clearTimeout(readBack.timer);
+      else settleReadBack();
       quiet.set("playback", now);
       options.onSpeaking(now);
     });
     session.on("agent_tool_start", () => quiet.set("tool", true));
-    session.on("agent_tool_end", () => quiet.set("tool", false));
+    session.on("agent_tool_end", (_context, _agent, called, result) => {
+      if (called.name === "message_first_mate" && offersReadBack(result)) {
+        readBack = { generated: false };
+      }
+      quiet.set("tool", false);
+    });
     session.on("error", ({ error }) => {
       if (!this.#ended) options.onError(messageOf(error));
     });
     session.on("transport_event", (event) => {
       const { type } = event;
       if (transcript.add(event)) options.onLines(transcript.lines);
-      if (type === "response.output_audio_transcript.delta") reply = event.item_id;
+      if (type === "response.output_audio_transcript.delta") {
+        reply = event.item_id;
+        if (readBack && readBack.item === undefined) readBack.item = event.item_id;
+      }
+      if (type === "input_audio_buffer.committed") {
+        this.#hold.turnEnded();
+        options.audio.muted = this.#hold.silent;
+        if (this.#hold.holding) {
+          clearTimeout(this.#holdTimer);
+          this.#holdTimer = setTimeout(() => this.release(false), HOLD_MS);
+        }
+        options.onTurn();
+      }
+      if (type === "conversation.item.input_audio_transcription.completed")
+        options.onHeard(event.transcript);
       if (type === "input_audio_buffer.speech_started") {
+        if (readBack) endReadBack(endOfReadBack(readBack, playing));
         quiet.set("person", true);
-        if (playing) cut = reply;
+        if (playing && !this.#hold.silent) cut = reply;
       }
       if (type === "input_audio_buffer.speech_stopped") quiet.set("person", false);
       // The whole reply was written before it was said. By the end of the person's turn the speech
@@ -173,25 +255,89 @@ export class LiveCall implements Call {
         session.transport.sendEvent({ type: "conversation.item.retrieve", item_id: cut });
         cut = undefined;
       }
-      if (type === "response.created") quiet.set("reply", true);
-      if (type === "response.done") quiet.set("reply", false);
+      if (type === "response.created") {
+        quiet.set("reply", true);
+        if (this.#hold.mustCancelReply()) {
+          transcript.hideReplies = true;
+          options.audio.muted = true;
+          session.transport.sendEvent({ type: "response.cancel" });
+        }
+      }
+      if (type === "response.done") {
+        quiet.set("reply", false);
+        transcript.hideReplies = false;
+        this.#hold.replyDone();
+        this.#unmuteIfDue();
+        if (readBack?.item !== undefined) {
+          readBack.generated = true;
+          settleReadBack();
+        }
+      }
     });
   }
 
+  /**
+   * The app decided what the person's answer to a read-back did. When it gave the voice words to
+   * say (`told`), they bring the voice's reply; otherwise the voice answers the turn it was held from.
+   */
+  release(told: boolean): void {
+    clearTimeout(this.#holdTimer);
+    const was = this.#hold.release(told);
+    this.#unmuteIfDue();
+    if (!was || told) return;
+    const wanted = this.#hold.replyStillWanted();
+    this.#quiet.whenQuiet(() => {
+      if (wanted()) this.#session.transport.sendEvent({ type: "response.create" });
+    });
+  }
+
+  #unmuteIfDue(): void {
+    this.#audio.muted = this.#hold.silent;
+  }
+
+  /** The offer ended unsent, but a yes still gets "Nothing was sent": the next turn waits for the app. */
+  awaitYes(fresh = false): void {
+    this.#hold.awaitYes(fresh);
+  }
+
+  /** An offer ended without an answer, so the next turn is not the answer to one. */
+  offerEnded(): void {
+    this.#hold.offerEnded();
+  }
+
+  /** Puts a line on the page about what the window did. */
+  note(text: string): void {
+    this.#transcript.note(text);
+    this.#onLines(this.#transcript.lines);
+  }
+
   /** Passes on an update once nobody is talking. Aloud, the voice brings it up by itself. */
-  tell({ aloud, text }: Told): void {
-    this.#quiet.whenQuiet(() =>
-      this.#session.transport.sendMessage(text, {}, { triggerResponse: aloud }),
-    );
+  tell({ aloud, text }: Told, skip: () => boolean = () => false): void {
+    this.#quiet.whenQuiet(() => {
+      if (!skip()) this.#session.transport.sendMessage(text, {}, { triggerResponse: aloud });
+    });
   }
 
   end(): void {
     if (this.#ended) return;
     this.#ended = true;
     this.#quiet.clear();
+    clearTimeout(this.#holdTimer);
     this.#stopWatching();
+    // One audio element serves every call: a mute left from the hold would silence the next one.
+    this.#audio.muted = false;
     this.#session.close();
     for (const track of this.#microphone.getTracks()) track.stop();
+  }
+}
+
+/** A refused or failed call has no read-back for the voice to say. */
+function offersReadBack(result: string): boolean {
+  try {
+    const answer: unknown = JSON.parse(result);
+    return typeof answer === "object" && answer !== null && "say" in answer;
+  } catch {
+    return false;
   }
 }
 

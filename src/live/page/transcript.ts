@@ -13,8 +13,17 @@ export class Transcript {
   /** In the order things were said: what the person said can arrive after the reply has begun. */
   readonly #lines = new Map<string, Line>();
 
+  /** True while the reply being made is one the hold cancelled: it is never played, so it shows no line. */
+  hideReplies = false;
+
   /** Answers whether the event changed a line. */
   add(event: TransportEvent): boolean {
+    if (
+      this.hideReplies &&
+      (event.type === "response.output_audio_transcript.delta" ||
+        event.type === "response.output_audio_transcript.done")
+    )
+      return false;
     if (event.type === "conversation.item.retrieved") return this.#heard(event.item);
     if (!("item_id" in event) || typeof event.item_id !== "string") return false;
     const id = event.item_id;
@@ -53,6 +62,11 @@ export class Transcript {
     if (typeof text !== "string") return false;
     this.#lines.set(id, { who, text });
     return true;
+  }
+
+  /** What a line says so far. */
+  textOf(id: string): string {
+    return this.#lines.get(id)?.text ?? "";
   }
 
   get lines(): Line[] {

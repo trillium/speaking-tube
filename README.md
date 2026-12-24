@@ -91,6 +91,30 @@ talking, writes down your words, asks the model for a reply and says it.
   calls that one wrote commands the server could not read, so they ran late or not at all.
 - The first call after a start answers slowly, while the models warm up.
 
+#### Speak to the first mate, and hear it answer
+
+Say "tell the first mate to hold the release until Monday" and the call reads back what you said:
+"I'll send: hold the release until Monday. Send it?" Only a spoken yes sends it, as your own message
+to the first mate through Infinitary's local door (`inf:converse`), with your words exactly as the
+speech server wrote them down: the voice picks which of your words to send and cannot change one, and
+the app refuses words you did not say. Anything but a plain yes after the read-back sends nothing: no,
+"change it", another request, or a yes before the read-back ended. Talking over the read-back cancels
+it too, so say it again. Say the whole message in one breath: only the last thing you said before
+the read-back counts, so after a pause the voice reads back only the last part, or asks you to say
+the whole message again. A changed message said right after a read-back is read back at once. After any read-back, whole or cut, the voice stays quiet until the app has decided what your
+answer did, so the outcome, "Sent." or "Nothing was sent", is the first thing heard. When the first mate replies, or a new card arrives, the voice says a short
+summary and whether the card asks you to choose. The summary is written by the model already running
+in Ollama on your computer (`SUMMARY_MODEL` and `SUMMARY_API` name another local one), never a cloud
+model. The call still never presses a card's buttons.
+
+#### Keep Talon out of a call
+
+Talon Voice on the same computer, or one that hears the same microphone, acts on what you say to the
+call: "tell the first mate to close the task" would also reach Talon's own commands. Before a call,
+put Talon to sleep (say "talon sleep" and "talon wake" afterwards, or use its sleep key), or run it
+in push-to-talk so it listens only while its key is held. Talon on another computer that hears the
+same room needs the same.
+
 `SPEECH_SERVER` names a speech server at another address, and `PORT` another port for the page. A
 phone's browser allows the microphone only on an HTTPS address, which this page does not have.
 
