@@ -73,7 +73,7 @@ ollama pull qwen4:35b-a3b-q4_K_M
 Then start the speech server, and the page in a second terminal:
 
 ```sh
-SPEECH_TO_SPEECH_ICE_SERVERS="[]" speech-to-speech serve --stream_batch_sentences 1 \
+SPEECH_TO_SPEECH_ICE_SERVERS="[]" speech-to-speech serve --port 8766 --stream_batch_sentences 1 \
   --llm_backend chat-completions --model_name qwen4:35b-a3b-q4_K_M \
   --responses_api_base_url http://127.0.0.1:11434/v1 --responses_api_api_key none \
   --responses_api_reasoning_effort none
@@ -83,6 +83,8 @@ pnpm live   # then open the address it prints
 [speech-to-speech](https://github.com/huggingface/speech-to-speech) hears when you start and stop
 talking, writes down your words, asks the model for a reply and says it.
 
+- `--port 8766` keeps it off 8765, which the voice desk uses. The speech server's own default is 8765,
+  so without the flag the two collide and the second one to start fails.
 - Release 1.1.0 forgets a reply you cut off and then answers the old question again. The commit above
   does not.
 - `cryptography` 51 stops its calls from connecting.
@@ -107,6 +109,46 @@ summary and whether the card asks you to choose. The summary is written by the m
 in Ollama on your computer (`SUMMARY_MODEL` and `SUMMARY_API` name another local one), never a cloud
 model. The call still never presses a card's buttons.
 
+#### Answer your working sessions
+
+Claude Code and pi sessions leave each finished turn at the voice desk
+(`bin/voice-desk` in the `speak` repository), which writes a short spoken summary and waits for your
+answer. With a call open, `pnpm live` says that summary on the call, for example "The claude session
+says: the migration is done, and it asks whether to run it on production." You answer in your own
+words, and the voice reads back what you said: "I'll send to the claude session: go ahead, but take a
+backup first. Send it?" A spoken yes sends exactly those words to that session through the desk. A
+no, a cut-off read-back or anything else sends nothing, as for a message to the first mate. If the
+session stopped waiting before your yes, nothing reaches it and the voice says so; the desk keeps
+your words in its inbox.
+
+A turn that arrives while no call is open stays at the desk, and is said when the next call starts.
+`VOICE_DESK` names a desk at another address (it defaults to `http://127.0.0.1:8765`, the desk on the
+same computer), and `VOICE_DESK=off` leaves sessions out of the call.
+
+The desk's summary model is set in the desk's own file, `~/.config/voice-desk/config.json` (or the file
+`VOICE_DESK_CONFIG` names). Without a model listening where the file says, the desk speaks only the
+first 40 words of each turn. [config/voice-desk.json](config/voice-desk.json) points it at the same
+Ollama model the call uses:
+
+```sh
+mkdir -p ~/.config/voice-desk && cp config/voice-desk.json ~/.config/voice-desk/config.json
+# then restart the desk
+```
+
+#### Open the call on another computer
+
+The page listens on the loopback of the computer that runs `pnpm live`, and a browser allows the
+microphone only on `localhost` or HTTPS. From the computer whose microphone you will talk into, in
+this repository:
+
+```sh
+pnpm open <computer>   # an SSH tunnel to that computer's page, then the browser opens on it
+```
+
+`<computer>` is anything `ssh` reaches, such as a Tailscale name. Press Ctrl-C to close the tunnel.
+`PORT` is the page's port on both computers, 8300 unless you changed it: the page accepts no other
+address than its own port on `localhost`.
+
 #### Keep Talon out of a call
 
 Talon Voice on the same computer, or one that hears the same microphone, acts on what you say to the
@@ -115,7 +157,7 @@ put Talon to sleep (say "talon sleep" and "talon wake" afterwards, or use its sl
 in push-to-talk so it listens only while its key is held. Talon on another computer that hears the
 same room needs the same.
 
-`SPEECH_SERVER` names a speech server at another address, and `PORT` another port for the page. A
+`SPEECH_SERVER` names a speech server at another address (it defaults to `http://127.0.0.1:8766`), and `PORT` another port for the page. A
 phone's browser allows the microphone only on an HTTPS address, which this page does not have.
 
 ### Record rows
@@ -154,7 +196,7 @@ a yardstick for testing and nothing outside `eval/` uses it.
 | `models/` | Downloaded and fine-tuned weights, which git ignores |
 | `src/` | The question Laya is asked, the rows, and the client for Infinitary's channels |
 | `src/live/` | The live call: its page, its small server, the voice's rules and tools |
-| `scripts/` | `setup`, `record`, `train` and `live` |
+| `scripts/` | `setup`, `record`, `train`, `live` and `open` |
 | `training/` | The Python that fine-tunes on Metal and exports to ONNX |
 | `eval/` | The comparison |
 

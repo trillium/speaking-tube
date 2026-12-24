@@ -20,6 +20,7 @@
     "train": "node scripts/train.ts",
     "eval": "node eval/run.ts",
     "live": "node scripts/live.ts",
+    "open": "node scripts/open.ts",
     "lint": "biome check --error-on-warnings .",
     "format": "biome check --write .",
     "typecheck": "tsc --noEmit",

@@ -1,5 +1,6 @@
 import { z } from "zod";
 import type { Infinitary, WindowCommand } from "../infinitary.ts";
+import type { Sessions } from "./desk.ts";
 import type { Outgoing } from "./outgoing.ts";
 import { plainText, type Summarize } from "./summaries.ts";
 import type { Update } from "./updates.ts";
@@ -89,7 +90,7 @@ type Tool = {
   description: string;
   /** Given the names of the window's commands. */
   parameters(commands: string[]): object;
-  run(window: Window, input: unknown, outgoing: Outgoing): Promise<Done>;
+  run(window: Window, input: unknown, outgoing: Outgoing, sessions?: Sessions): Promise<Done>;
 };
 
 const inputSchema = z.object({ command: z.string() });
@@ -112,7 +113,7 @@ export const ANSWERS_A_CARD: ReadonlySet<string> = new Set([
 ]);
 const ANSWER_REFUSAL = "Only the user answers a card, in the window.";
 
-/** What the voice can do: read the waiting cards, move the window, offer words to the first mate; never answer a card. */
+/** What the voice can do: read the waiting cards, move the window, offer words to the first mate or a waiting session; never answer a card. */
 export const tools: readonly Tool[] = [
   {
     name: "list_cards",
@@ -134,6 +135,26 @@ export const tools: readonly Tool[] = [
     }),
     async run(_window, input, outgoing) {
       return outgoing.propose(wordsSchema.parse(input).words);
+    },
+  },
+  {
+    name: "answer_session",
+    description:
+      "A working session is waiting for the user at the voice desk, and the user answers it: they said what to tell it, or answered its question. Pass their answer, copied exactly from their words. Nothing is sent by this: it gives you the read-back to say, and the app sends only after the user says yes.",
+    parameters: () => ({
+      type: "object",
+      properties: { words: { type: "string" } },
+      required: ["words"],
+    }),
+    async run(_window, input, outgoing, sessions) {
+      const waiting = sessions?.waiting;
+      if (!waiting)
+        return { answer: { error: "No session is waiting for an answer. Tell the user so." } };
+      return outgoing.propose(wordsSchema.parse(input).words, {
+        to: "session",
+        turn: waiting.id,
+        who: `the ${waiting.speaker} session`,
+      });
     },
   },
   {

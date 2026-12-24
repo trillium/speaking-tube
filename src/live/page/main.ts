@@ -6,6 +6,7 @@ import { afterAnswer, endsAnswerWait, Offers } from "./offers.ts";
 import { Outbox } from "./outbox.ts";
 import { LiveSession } from "./session.ts";
 import type { Line } from "./transcript.ts";
+import { offersWords } from "./words.ts";
 
 const button = document.querySelector("button") as HTMLButtonElement;
 const state = document.querySelector("output") as HTMLOutputElement;
@@ -70,7 +71,7 @@ const outbox = new Outbox(async (text) => applyHeard(await postJson("/heard", { 
 
 async function runTool(name: string, input: unknown, proceed: () => boolean): Promise<Done> {
   // The words a message is cut from must have reached the server first.
-  if (name === "message_first_mate") {
+  if (offersWords(name)) {
     await outbox.settled();
     if (!proceed()) return { answer: { ignored: "The app answers this turn." } };
     // After the wait, so a note from the words just before this offer is queued first.

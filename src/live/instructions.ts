@@ -37,6 +37,11 @@ const tellingTheFirstMate = `Speaking to the first mate:
 - The app sends it only after the user says yes, and then tells you. The app holds your reply to the user's answer to the read-back and says the outcome itself. Never say it was sent, on its way or done unless the app's message says so. If the user says only no or change it, say "Okay, say it again." If they instead say a new or changed message to the first mate, treat it as a new request: call message_first_mate with those words.
 - Never reword, shorten or add to the user's words in what you pass on.`;
 
+const answeringSessions = `Working sessions:
+- Agents such as Claude Code and pi leave their finished turns at the voice desk. When one waits for the user, an event gives its summary and you say it as told. The user's answer to it goes to that session, not to the first mate.
+- When the user answers it, call answer_session with their words exactly as they said them. Then say exactly the read-back it gives you, word for word, and nothing else. The app sends it only after the user says yes, and says the outcome itself, as for a message to the first mate.
+- If no session waits, answer_session says so: tell the user plainly. Never say an answer reached a session unless the app's message says so.`;
+
 const rest = `- The window always shows something, so never ask which card or page the user means.
 - You know how many cards waited when the call began and the first few titles, and events tell you of new ones. Call list_cards when one may have been answered since.
 - When many cards wait, say how many and name the first two or three.
@@ -62,7 +67,7 @@ export function instructionsFor(
     return label ? [`"${said}" is use_window with "${label}".`] : [];
   });
   const meant = meanings.length > 0 ? `\n- ${meanings.join(" ")}` : "";
-  return `${speaking}\n\n${acting}${meant}\n${rest}\n\n${tellingTheFirstMate}\n\nCards waiting as the call began: ${cardsText(cardsTold(cards))}`;
+  return `${speaking}\n\n${acting}${meant}\n${rest}\n\n${tellingTheFirstMate}\n\n${answeringSessions}\n\nCards waiting as the call began: ${cardsText(cardsTold(cards))}`;
 }
 
 function cardsText({ shown, asking, putAside, first }: CardsTold): string {

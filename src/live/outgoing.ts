@@ -68,7 +68,15 @@ export type Heard = {
   unsent?: true;
 };
 
-type Pending = { words: string; spoken: boolean };
+/**
+ * Where words go: the first mate, or the working session whose turn the voice desk holds open.
+ * A session's answer is bound to that turn, so one read back for a turn that has since ended is
+ * refused by the desk and never reaches the session that asks next.
+ */
+export type Target = { to: "first-mate" } | { to: "session"; turn: string; who: string };
+export const FIRST_MATE: Target = { to: "first-mate" };
+
+type Pending = { words: string; spoken: boolean; target: Target };
 
 export type Counts = { readBacks: number; sends: number };
 
@@ -79,7 +87,7 @@ export type Counts = { readBacks: number; sends: number };
  * yes, sends it.
  */
 export class Outgoing {
-  readonly #send: (words: string) => Promise<unknown>;
+  readonly #send: (words: string, target: Target) => Promise<unknown>;
   readonly #onClear: () => void;
   readonly #onExpired: (note: Told) => void;
   #lastHeard = "";
@@ -91,7 +99,7 @@ export class Outgoing {
   readonly counts: Counts = { readBacks: 0, sends: 0 };
 
   constructor(
-    send: (words: string) => Promise<unknown>,
+    send: (words: string, target: Target) => Promise<unknown>,
     onClear: () => void = () => {},
     onExpired: (note: Told) => void = () => {},
   ) {
@@ -106,7 +114,7 @@ export class Outgoing {
   }
 
   /** The voice offers words to send. It is told what to read back, and nothing is sent yet. */
-  propose(words: unknown): { answer: unknown; shown?: string } {
+  propose(words: unknown, target: Target = FIRST_MATE): { answer: unknown; shown?: string } {
     const wanted = typeof words === "string" ? words : "";
     const exact = verbatim(wanted, this.#lastHeard);
     if (!exact) {
@@ -118,8 +126,11 @@ export class Outgoing {
         },
       };
     }
-    const readOut = `I'll send: ${exact}. Send it?`;
-    this.#pending = { words: exact, spoken: false };
+    const readOut =
+      target.to === "session"
+        ? `I'll send to ${target.who}: ${exact}. Send it?`
+        : `I'll send: ${exact}. Send it?`;
+    this.#pending = { words: exact, spoken: false, target };
     this.#forgetUnsent();
     this.#expire();
     return {
@@ -176,7 +187,7 @@ export class Outgoing {
         : { line: "Not sent.", note: unsentNote(pending.words), unsent: true };
     }
     try {
-      await this.#send(pending.words);
+      await this.#send(pending.words, pending.target);
       this.counts.sends++;
       this.#forgetUnsent();
     } catch (error) {
@@ -191,7 +202,7 @@ export class Outgoing {
       };
     }
     return {
-      line: `Sent to the first mate: ${pending.words}`,
+      line: `Sent to ${pending.target.to === "session" ? pending.target.who : "the first mate"}: ${pending.words}`,
       note: {
         aloud: true,
         text: `${NOT_SAID} The message was sent. Say "Sent." and nothing else.`,
